@@ -1,0 +1,92 @@
+import { heightOf } from '../clay/clay';
+import { clearance, DULL_BELOW, hottestSide, layersOf } from '../glaze/layers';
+import type { Clay, Kiln, Piece, Scorch } from '../types';
+import { KILN, levelBottom, onLevel, SAFE_GAP, SAFE_WALL, wallGap, widestRadius, type Loaded } from './loading';
+
+const HOTTEST = 1.08;
+/** The floor and the lid lose heat. */
+const END_LOSS = 1.25;
+/** Share of a shelf that can be filled before the pieces shade each other. */
+const AIRY = 0.35;
+const CROWD_LOSS = 0.5;
+/** No two firings are quite the same. */
+export const VARIATION = 0.04;
+
+/** How full a level is, from 0 to 1. */
+export const crowding = (pieces: Piece[], level: number) =>
+  onLevel(pieces, level).reduce((total, { clay }) => total + widestRadius(clay) ** 2, 0) / KILN.radius ** 2;
+
+/** Heat at a height above the floor of the kiln. The middle is hottest. */
+export const zoneHeat = (height: number) => HOTTEST - END_LOSS * (Math.min(height / KILN.height, 1) - 0.5) ** 2;
+
+export const heatAt = (kiln: Kiln, pieces: Piece[], piece: Loaded) =>
+  zoneHeat(levelBottom(kiln, piece.place.level) + heightOf(piece.clay) / 2) -
+  Math.max(0, crowding(pieces, piece.place.level) - AIRY) * CROWD_LOSS;
+
+export type Mood = 'cool' | 'even' | 'hot';
+/** How hot a level gets, for a piece of ordinary height. */
+export function levelMood(kiln: Kiln, pieces: Piece[], level: number): Mood {
+  const heat = zoneHeat(levelBottom(kiln, level) + 6) - Math.max(0, crowding(pieces, level) - AIRY) * CROWD_LOSS;
+  return heat < 0.9 ? 'cool' : heat > 1 ? 'hot' : 'even';
+}
+
+/** Elements that are too close scorch the side that faces them. */
+export function scorchAt({ clay, place }: Loaded): Scorch | null {
+  const gap = wallGap(place.x, place.z, widestRadius(clay));
+  const amount = Math.min((SAFE_WALL - gap) / (SAFE_WALL - 0.6), 1);
+  return amount > 0.05 ? { angle: Math.atan2(place.z, place.x), amount } : null;
+}
+
+/** Radius of the pot at every whole step of height, from the foot to the rim. */
+const STEP = 0.5;
+function outline(clay: Clay): number[] {
+  const radii: number[] = [];
+  let top = 0;
+  clay.radius.forEach((radius, i) => {
+    top += clay.height[i]!;
+    while (radii.length * STEP < top) radii.push(radius);
+  });
+  return radii;
+}
+const lowestGlaze = (piece: Piece) => Math.min(Infinity, ...layersOf(piece).map(({ edge }) => edge));
+
+export interface Kiss {
+  other: Loaded;
+  /** Where on the wall the two come closest. */
+  height: number;
+}
+
+/** Neighbours whose glaze is close enough to melt together. Bare clay can touch without sticking. */
+export function kissesOf(pieces: Piece[], piece: Loaded): Kiss[] {
+  return onLevel(pieces, piece.place.level).flatMap((other) => {
+    if (other.id === piece.id) return [];
+    const apart = Math.hypot(other.place.x - piece.place.x, other.place.z - piece.place.z);
+    if (apart - widestRadius(other.clay) - widestRadius(piece.clay) >= SAFE_GAP) return [];
+    const [own, others] = [outline(piece.clay), outline(other.clay)];
+    const glazedFrom = Math.min(lowestGlaze(piece), lowestGlaze(other));
+    let closest = SAFE_GAP;
+    let height: number | null = null;
+    for (let i = 0; i < Math.min(own.length, others.length); i++) {
+      const gap = apart - own[i]! - others[i]!;
+      if (i * STEP < glazedFrom || gap >= closest) continue;
+      closest = gap;
+      height = i * STEP;
+    }
+    return height === null ? [] : [{ other, height }];
+  });
+}
+
+export type KilnWarning = 'damp' | 'kiss' | 'stick' | 'scorch' | 'cool';
+
+/** What will, or may, go wrong with a piece where it stands. The worst comes first. */
+export function warningsFor(kiln: Kiln, pieces: Piece[], piece: Loaded): KilnWarning[] {
+  if (kiln.program === 'bisque') return piece.moisture > 0 ? ['damp'] : [];
+  const heat = heatAt(kiln, pieces, piece);
+  const scorch = scorchAt(piece);
+  const warnings: KilnWarning[] = [];
+  if (kissesOf(pieces, piece).length > 0) warnings.push('kiss');
+  if (clearance(layersOf(piece), hottestSide({ heat: heat + VARIATION, scorch })) <= 0) warnings.push('stick');
+  if (scorch) warnings.push('scorch');
+  if (heat - VARIATION < DULL_BELOW) warnings.push('cool');
+  return warnings;
+}

@@ -3,10 +3,11 @@ import { useRef } from 'react';
 import { type PerspectiveCamera } from 'three';
 import { heightOf } from '../clay/clay';
 import { measure } from '../clay/measure';
+import { KILN, levelBottom } from '../kiln/loading';
 import { SHELF_SPACE, useGameStore } from '../state/gameStore';
 import { useViewStore } from '../state/viewStore';
 import type { View } from '../types';
-import { CAMERA_FOV, frame, GLAZE_X, KILN_X, shelfLayout, SHELF_X, type Shot, type Subject } from './framing';
+import { CAMERA_FOV, frame, GLAZE_X, KILN_X, LOADING_X, shelfLayout, SHELF_X, type Shot, type Subject } from './framing';
 import { live } from './live';
 
 /** Room for the smallest pots to grow without the camera moving much. */
@@ -24,6 +25,13 @@ function subjectOf(view: View, screenWidth: number, screenHeight: number): Subje
     return { x: GLAZE_X, y: size.height / 2 - 1.5, z: 0, width: size.width + 15, height: size.height + 23, tilt: 0.36 };
   }
   if (view === 'kiln') {
+    const { kiln, level } = useGameStore.getState();
+    const whole = { x: LOADING_X, z: 0, width: 70 };
+    if (level === null) return { ...whole, y: KILN.height / 2, height: KILN.height + 14, tilt: 0.28 };
+    // Steep enough to see between the pieces.
+    return { ...whole, y: levelBottom(kiln, level) + 4, width: KILN.radius * 2 + 5, height: 62, tilt: 0.98 };
+  }
+  if (view === 'opening') {
     const size = firings[0] ? measure(firings[0].before.clay) : { height: 12, width: 12 };
     return { x: KILN_X, y: size.height / 2, z: 0, width: size.width + 10, height: size.height * 1.1 + size.width * 0.3 + 7, tilt: 0.28 };
   }
@@ -47,7 +55,7 @@ export function CameraRig() {
   useFrame((_, seconds) => {
     const view = useGameStore.getState().view;
     // The kiln is opened after a night in the dark, so there is nothing to glide past.
-    if (view === 'kiln' && lastView.current !== 'kiln') now.current = null;
+    if (view === 'opening' && lastView.current !== 'opening') now.current = null;
     lastView.current = view;
     if (view === 'wheel' && live.isTouched && now.current) return;
     const insets = useViewStore.getState();

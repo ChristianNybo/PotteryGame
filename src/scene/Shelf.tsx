@@ -56,14 +56,14 @@ export function Shelf() {
         return (
           <group key={id} position={[x, y, 2]}>
             <group scale={scale}>
-              <Pot piece={piece} isChosen={selected === id} />
+              {!piece.place && <Pot piece={piece} isChosen={selected === id} />}
             </group>
             {/* A soft shadow, since the sunlight only casts real ones around the wheel. */}
-            <mesh position={[0, 0.1, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={clay.radius[0]! * scale * 1.5}>
+            <mesh visible={!piece.place} position={[0, 0.1, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={clay.radius[0]! * scale * 1.5}>
               <circleGeometry args={[1, 40]} />
               <meshBasicMaterial map={shade} transparent depthWrite={false} />
             </mesh>
-            {piece.stage === 'raw' && piece.moisture > 0 && piece.drying === 'covered' && !piece.damage && !piece.isInKiln && (
+            {piece.stage === 'raw' && piece.moisture > 0 && piece.drying === 'covered' && !piece.damage && !piece.place && (
               // A loose plastic bag.
               <mesh position={[0, (size.height * scale + 1.5) / 2, 0]}>
                 <cylinderGeometry args={[(size.width / 2) * scale * 0.85 + 0.6, (size.width / 2) * scale + 1.2, size.height * scale + 1.5, 20]} />

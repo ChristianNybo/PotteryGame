@@ -2,7 +2,7 @@ import { Color, MeshPhysicalMaterial, Vector2, Vector4 } from 'three';
 import { heightOf, ringMiddles } from '../clay/clay';
 import { SOFT_ABOVE } from '../clay/drying';
 import { CATALOG, meltedColor } from '../glaze/catalog';
-import { coatOf, layersOf, MAX_DIPS, WIPED } from '../glaze/layers';
+import { coatOf, DULL_BELOW, layersOf, MAX_DIPS, SCORCH_RUN, WIPED } from '../glaze/layers';
 import type { Dip, Piece } from '../types';
 import { clayColor, clayRidges } from './textures';
 
@@ -25,9 +25,18 @@ uniform float uTop;
 uniform float uFoot;
 uniform float uFire;
 uniform float uSeed;
+uniform vec2 uScorch; // direction and strength
+uniform float uDull;
+uniform vec4 uScar; // where a neighbour melted on, and its size
 uniform vec2 uCrack; // height where it ends, and whether there is one
 
 float gGlaze = 0.0;
+float gBlister = 0.0;
+
+/** How strongly the elements hit this side, from 0 to 1. */
+float scorchedAt(float angle) {
+  return uScorch.y * smoothstep(0.1, 0.95, cos(angle - uScorch.x));
+}
 
 /** How much of dip i covers this place, and the distance to its lower edge. */
 vec2 reachOf(int i) {
@@ -38,7 +47,7 @@ vec2 reachOf(int i) {
   edge += 0.06 * sin(angle * 11.0 + uSeed) + 0.04 * sin(angle * 23.0 + uSeed * 2.0);
   if (!isInside) edge = max(edge, uFoot);
   float drip = pow(0.5 + 0.5 * sin(angle * 7.0 + 2.0 * sin(angle * 2.0 + uSeed) + uSeed), 1.6);
-  edge -= dip.w * uFire * (0.25 + 0.75 * drip);
+  edge -= dip.w * uFire * (0.25 + 0.75 * drip) * (1.0 + ${SCORCH_RUN.toFixed(2)} * scorchedAt(angle));
   float above = vPlace.y - edge;
   return vec2(smoothstep(-0.04, 0.04, above), above);
 }
@@ -76,10 +85,29 @@ const GLAZING = /* glsl */ `
     float body = smoothstep(0.1, 0.75, coat + (mottle - 0.5) * 0.5) * (1.0 - 0.45 * rim);
     fired = mix(surface * 0.8, fired * mix(vec3(1.0), grain, 0.5), body);
     fired *= (1.0 - 0.3 * pool) * (0.97 + 0.06 * mottle);
+    // Too little heat leaves it chalky. Too much burns the colour brown and raises blisters.
+    fired = mix(fired, vec3(dot(fired, vec3(0.33))) * 0.75 + 0.16, 0.55 * uDull);
+    float scorched = scorchedAt(atan(vPlace.z, vPlace.x));
+    if (scorched > 0.0) {
+      float patches = 0.75 + 0.25 * sin(vPlace.y * 1.9 + 2.0 * sin(vPlace.x * 0.9 + vPlace.z * 1.3 + uSeed));
+      fired = mix(fired, fired * vec3(0.42, 0.3, 0.2) + vec3(0.05, 0.02, 0.0), clamp(scorched * patches, 0.0, 0.92));
+      vec3 cell = vPlace * 1.7 + uSeed;
+      vec3 corner = floor(cell);
+      float dice = fract(sin(dot(corner, vec3(12.99, 78.23, 37.72))) * 43758.55);
+      float bubble = 1.0 - smoothstep(0.12, 0.3, length(fract(cell) - 0.5) / (0.6 + dice));
+      gBlister = bubble * step(1.0 - 0.45 * scorched, dice);
+      fired = mix(fired, fired * 0.35, gBlister);
+    }
     float cover = min(max(max(covers[0], covers[1]), covers[2]), 1.0);
     raw = mix(surface, raw * mix(vec3(1.0), grain, 0.35), smoothstep(0.0, 0.35, coat));
     diffuseColor.rgb = mix(surface, mix(raw, fired, uFire), cover);
-    gGlaze = cover * smoothstep(0.1, 0.6, coat);
+    gGlaze = cover * (1.0 - 0.8 * gBlister) * smoothstep(0.1, 0.6, coat);
+  }
+  if (uScar.w > 0.0) {
+    float from = length(vPlace - uScar.xyz) + 0.25 * sin(vPlace.y * 5.0 + vPlace.x * 4.0);
+    float bare = (1.0 - smoothstep(uScar.w, uScar.w + 0.15, from)) * uFire;
+    diffuseColor.rgb = mix(diffuseColor.rgb, surface * 1.25, bare);
+    gGlaze *= 1.0 - bare;
   }
   if (uCrack.y > 0.5) {
     float angle = atan(vPlace.z, vPlace.x) - 1.75;
@@ -109,6 +137,9 @@ export function createPotMaterial() {
     uFoot: { value: 0 },
     uFire: { value: 0 },
     uSeed: { value: 0 },
+    uScorch: { value: new Vector2() },
+    uDull: { value: 0 },
+    uScar: { value: new Vector4() },
     uCrack: { value: new Vector2() },
   };
   const material = new MeshPhysicalMaterial({ map: color, bumpMap: ridges, bumpScale: 0.5, roughness: 0.85, emissive: '#ffb35c', emissiveIntensity: 0 });
@@ -122,7 +153,7 @@ export function createPotMaterial() {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${GLAZING}`)
       .replace(
         '#include <roughnessmap_fragment>',
-        '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(0.95, 0.13, uFire), gGlaze);',
+        '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(0.95, mix(0.13, 0.7, uDull), uFire), gGlaze);',
       );
   };
 
@@ -130,7 +161,7 @@ export function createPotMaterial() {
     material,
     /** `fire` goes from 0 before the kiln to 1 after it. `extra` is a dip that is still going on. */
     dress(piece: Piece, fire = piece.stage === 'finished' ? 1 : 0, extra?: Dip) {
-      const { clay, dips, isFootWiped, heat, damage, id } = piece;
+      const { clay, dips, isFootWiped, heat, scorch, damage, id } = piece;
       const all = extra ? [...dips, extra].slice(0, MAX_DIPS) : dips;
       const layers = layersOf({ clay, dips: all, isFootWiped: extra ? false : isFootWiped });
       layers.forEach(({ glaze, depth, angle, seconds, run }, i) => {
@@ -147,6 +178,14 @@ export function createPotMaterial() {
       uniforms.uFoot.value = isFootWiped && !extra ? WIPED : -99;
       uniforms.uFire.value = fire;
       uniforms.uSeed.value = id * 1.7;
+      uniforms.uScorch.value.set(scorch?.angle ?? 0, scorch?.amount ?? 0);
+      uniforms.uDull.value = heat < DULL_BELOW ? 1 : 0;
+      if (damage?.kind === 'kissed') {
+        const { angle, height } = damage;
+        const ring = ringMiddles(clay).findIndex((middle) => middle >= height);
+        const radius = clay.radius[Math.max(ring, 0)]!;
+        uniforms.uScar.value.set(Math.cos(angle) * radius, height, Math.sin(angle) * radius, 1.5);
+      } else uniforms.uScar.value.set(0, 0, 0, 0);
       if (damage?.kind === 'crack') uniforms.uCrack.value.set(ringMiddles(clay)[damage.ring]!, 1);
       else uniforms.uCrack.value.set(0, 0);
     },

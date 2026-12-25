@@ -4,6 +4,7 @@ import { CameraRig } from './CameraRig';
 import { CAMERA_FOV } from './framing';
 import { GlazeStation } from './GlazeStation';
 import { KilnOpening } from './KilnOpening';
+import { LoadingKiln } from './LoadingKiln';
 import { Shelf } from './Shelf';
 import { Studio } from './Studio';
 import { Wheel } from './Wheel';
@@ -19,7 +20,7 @@ export function Scene() {
         shadows="percentage"
         dpr={[1, isSmallOrTouch ? 1.75 : 2]}
         camera={{ fov: CAMERA_FOV, near: 5, far: 1500 }}
-        onPointerMissed={() => useGameStore.getState().view === 'shelf' && selectPiece(null)}
+        onPointerMissed={() => ['shelf', 'kiln'].includes(useGameStore.getState().view) && selectPiece(null)}
       >
         <color attach="background" args={['#d9c7ae']} />
         <CameraRig />
@@ -27,6 +28,7 @@ export function Scene() {
         <Wheel />
         <Shelf />
         <GlazeStation />
+        <LoadingKiln />
         <KilnOpening />
       </Canvas>
     </div>

@@ -45,6 +45,7 @@ export const SLOT = { width: 21, height: 23 };
 export const SHELF_X = -110;
 export const GLAZE_X = 130;
 export const KILN_X = 270;
+export const LOADING_X = 430;
 const BOARD = 2;
 
 /** Upright screens get a tall shelf, and wide screens a wide one. */

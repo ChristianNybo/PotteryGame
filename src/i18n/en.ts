@@ -2,7 +2,9 @@ import type { Risk } from '../clay/drying';
 import type { Evenness, ShapeName } from '../clay/measure';
 import type { PriceReason } from '../economy/prices';
 import type { Coat, Outlook } from '../glaze/layers';
-import type { ClaySize, DryingMethod, GlazeId, Tool, Weakness } from '../types';
+import type { KilnWarning, Mood } from '../kiln/heat';
+import type { Refusal } from '../state/gameStore';
+import type { ClaySize, DryingMethod, GlazeId, Program, Tool, Weakness } from '../types';
 
 const cm = (value: number, digits = 1) => `${value.toFixed(digits)} cm`;
 const mm = (value: number) => `${Math.round(value * 10)} mm`;
@@ -63,7 +65,30 @@ const reasons: Record<PriceReason, string> = {
   colours: 'Several colours',
   runs: 'Lively runs',
   patchy: 'Patchy glaze',
+  scorched: 'Scorched side',
+  dull: 'Dull glaze',
   stuck: 'Broken foot',
+  kissed: 'Scar from a neighbour',
+};
+const pots = (count: number) => (count === 1 ? '1 pot' : `${count} pots`);
+const programs: Record<Program, { name: string; heat: string }> = {
+  bisque: { name: 'Bisque firing', heat: '1000 °C · dry clay' },
+  glaze: { name: 'Glaze firing', heat: '1220 °C · glazed pots' },
+};
+const moods: Record<Mood, string> = { cool: 'Cool', even: 'Warm', hot: 'Hot' };
+const kilnWarnings: Record<KilnWarning, string> = {
+  damp: 'Still damp. It will probably burst.',
+  kiss: 'Touches a neighbour. Melted glaze will glue them together.',
+  stick: 'Glaze may run down and stick to the shelf here.',
+  scorch: 'Too close to the elements. That side will be scorched.',
+  cool: 'Too cool here. The glaze may stay dull.',
+};
+const refusals: Record<Refusal, string> = {
+  unfit: 'This pot is not ready to be fired.',
+  program: 'Bisque and glaze need different firings. This pot has to wait for the next one.',
+  money: 'You cannot afford to fire one more.',
+  room: 'No room on this shelf. Move the others, or use another shelf.',
+  height: 'Too tall. The lid would not close.',
 };
 
 /** All text in the game. */
@@ -96,8 +121,34 @@ export const strings = {
   shelf: (count: number, space: number) => `Shelf ${count}/${space}`,
   backToWheel: 'Wheel',
   endDay: 'End day',
-  kilnTonight: (load: number, space: number, cost: number) =>
-    `Tonight's kiln ${load}/${space} · ${cost === 0 ? 'free' : coins(cost)}`,
+  backToShelf: 'Shelf',
+  kilnTonight: (program: Program, load: number, cost: number) =>
+    `${programs[program].name} · ${pots(load)} · ${cost === 0 ? 'free' : coins(cost)}`,
+  kilnEmpty: 'Load the kiln',
+  kilnSummary: (load: number, cost: number, problems: number) =>
+    load === 0
+      ? 'The kiln is empty'
+      : `${pots(load)} · ${cost === 0 ? 'free' : coins(cost)}${problems > 0 ? ` · ${problems} at risk` : ''}`,
+  programs,
+  moods,
+  kilnWarnings,
+  refusals,
+  wholeKiln: 'All',
+  level: (number: number) => `Level ${number}`,
+  addShelf: '+ Shelf',
+  removeShelf: 'Remove this shelf',
+  posts: (height: number) => `Shelf above: ${height} cm posts`,
+  shorterPosts: 'Shorter posts',
+  longerPosts: 'Longer posts',
+  waiting: 'Tap a pot to place it',
+  noneWaiting: {
+    bisque: 'No more dry pots are waiting for a bisque firing.',
+    glaze: 'No more glazed pots are waiting for a glaze firing.',
+  } satisfies Record<Program, string>,
+  wholeKilnHint: 'The middle gets hottest. Fill the bottom loosely and the middle tightly.',
+  crowded: 'Tightly packed, so this level gets less heat.',
+  goodPlace: 'A good place. Drag the pot to move it.',
+  takeOut: 'Take out',
   emptyShelf: 'Pots that you keep will stand here.',
   chooseHint: 'Tap a pot to see what it needs.',
   shapes,
@@ -116,12 +167,8 @@ export const strings = {
   risks,
   crackAdvice: 'Thin and thick places shrink at different speeds. Slower drying is safer.',
   crackedNote: 'The wall cracked where thin clay meets thick. It can only be recycled.',
-  bisqueFire: 'Fire tonight',
-  glazeFire: 'Glaze fire tonight',
-  inKiln: 'Take out of the kiln',
-  kilnFull: 'Kiln full',
-  tooExpensive: 'Too expensive',
-  fee: (fee: number) => (fee === 0 ? 'Free' : coins(fee)),
+  putInKiln: 'Put in the kiln',
+  seeInKiln: 'See it in the kiln',
   dampWarning: 'Still damp inside, so it will probably burst if you fire it tonight.',
   glaze: 'Glaze',
   changeGlaze: 'Change glaze',
@@ -146,6 +193,9 @@ export const strings = {
     burst: { title: 'It burst', text: 'There was still water in the clay, and it turned to steam. Wait until a pot is bone dry.' },
     bisque: { title: 'Fired once', text: 'Hard and porous, and ready for glaze.' },
     stuck: { title: 'It stuck to the shelf', text: 'Glaze reached the foot and broke it off. Dip less deep, hold it shorter, or wipe the foot.' },
+    kissed: { title: 'Stuck to its neighbour', text: 'Melted glaze glued two pots together. Leave a small gap between glazed pots.' },
+    scorched: { title: 'Scorched on one side', text: 'It stood too close to the elements, which burned and blistered the glaze. Move it inwards.' },
+    dull: { title: 'Dull and chalky', text: 'The glaze never got hot enough. Leave more room on the coolest shelves.' },
     patchy: { title: 'Pale and patchy', text: 'The layer was too thin. Hold the pot in the glaze a little longer.' },
     runs: { title: 'Lively runs', text: 'The glaze ran and stopped in time. Customers like that.' },
     good: { title: 'A clean firing', text: 'The glaze melted just as it should.' },

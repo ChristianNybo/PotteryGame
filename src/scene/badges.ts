@@ -8,12 +8,13 @@ const BADGES = {
   glaze: { color: '#8a62a8', path: 'M6 5h12l-1.500 14h-9zM5 9h14' },
   kiln: { color: '#d9581f', path: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2.500-6.500C10.500 9 12 7 12 3z' },
   sell: { color: '#b98a12', path: 'M12 5v14M16 8c-1-1.500-7.500-2-7.500 1.200 0 3.300 7.500 2.200 7.500 5.600 0 3.200-7 2.700-8 1' },
+  warning: { color: '#c2410c', path: 'M12 5v8M12 18v.500' },
   broken: { color: '#a33226', path: 'm7 7 10 10M17 7 7 17' },
 } as const;
 type Badge = keyof typeof BADGES;
 
-export function badgeOf({ stage, moisture, damage, dips, isInKiln }: Piece): Badge {
-  if (isInKiln) return 'kiln';
+export function badgeOf({ stage, moisture, damage, dips, place }: Piece): Badge {
+  if (place) return 'kiln';
   if (damage?.kind === 'crack') return 'broken';
   if (stage === 'finished') return 'sell';
   if (stage === 'bisque') return dips.length > 0 ? 'ready' : 'glaze';

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { crackRisk, isSoft, nightsLeft } from '../clay/drying';
 import { measure, nameShape } from '../clay/measure';
-import { KILN_SPACE, kilnCost, priceOf } from '../economy/prices';
+import { kilnCost, priceOf } from '../economy/prices';
+import { KilnIcon } from './icons';
 import { strings } from '../i18n/en';
 import { sfx } from '../services/sfx';
 import { canFire, canSell, kilnLoad, useGameStore } from '../state/gameStore';
@@ -47,35 +48,6 @@ function DryingChoice({ piece }: { piece: Piece }) {
   );
 }
 
-/** Books a place in tonight's kiln, and says what it costs or why it is not possible. */
-function KilnButton({ piece, isMain }: { piece: Piece; isMain: boolean }) {
-  const shelf = useGameStore((state) => state.shelf);
-  const money = useGameStore((state) => state.money);
-  const toggleKiln = useGameStore((state) => state.toggleKiln);
-  if (piece.isInKiln) {
-    return (
-      <button type="button" onClick={() => toggleKiln(piece.id)} className="secondary">
-        {strings.inKiln}
-      </button>
-    );
-  }
-  const after = kilnCost([...shelf.filter(({ id }) => id !== piece.id), { ...piece, isInKiln: true }]);
-  const isFull = kilnLoad(shelf) >= KILN_SPACE;
-  const isExpensive = after > money;
-  const note = isFull ? strings.kilnFull : isExpensive ? strings.tooExpensive : strings.fee(after - kilnCost(shelf));
-  return (
-    <button
-      type="button"
-      disabled={isFull || isExpensive}
-      onClick={() => toggleKiln(piece.id)}
-      className={isMain ? 'primary' : 'secondary'}
-    >
-      {piece.stage === 'raw' ? strings.bisqueFire : strings.glazeFire}
-      <span className="block text-sm font-normal">{note}</span>
-    </button>
-  );
-}
-
 function PriceTag({ piece }: { piece: Piece }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-0.5 text-sm tabular-nums">
@@ -89,9 +61,10 @@ function PriceTag({ piece }: { piece: Piece }) {
 }
 
 function PieceCard({ piece }: { piece: Piece }) {
-  const { reshapePiece, discardPiece, startGlazing, sellPiece } = useGameStore.getState();
+  const { reshapePiece, discardPiece, startGlazing, sellPiece, openKiln } = useGameStore.getState();
   const [isAsking, setIsAsking] = useState(false);
-  const { id, clay, stage, moisture, damage, dips, isInKiln } = piece;
+  const { id, clay, stage, moisture, damage, dips, place } = piece;
+  const isInKiln = place !== null;
   const { height, width, thinnest, evenness } = measure(clay);
   const isRaw = stage === 'raw';
   const isCracked = damage?.kind === 'crack';
@@ -145,7 +118,11 @@ function PieceCard({ piece }: { piece: Piece }) {
             {dips.length > 0 ? strings.changeGlaze : strings.glaze}
           </button>
         )}
-        {canFire(piece) && <KilnButton piece={piece} isMain={moisture === 0} />}
+        {canFire(piece) && (
+          <button type="button" onClick={() => openKiln(id)} className={moisture === 0 ? 'primary' : 'secondary'}>
+            {isInKiln ? strings.seeInKiln : strings.putInKiln}
+          </button>
+        )}
         {canSell(piece) && dips.length === 0 && (
           <button type="button" onClick={() => sellPiece(id) > 0 && sfx.sell()} className="secondary">
             {strings.sell(priceOf(piece).total)}
@@ -165,10 +142,17 @@ export function ShelfControls() {
   const shelf = useGameStore((state) => state.shelf);
   const selected = useGameStore((state) => state.selectedPiece);
   const piece = shelf.find(({ id }) => id === selected);
+  const program = useGameStore((state) => state.kiln.program);
+  const openKiln = useGameStore((state) => state.openKiln);
   const load = kilnLoad(shelf);
   return (
     <>
-      {load > 0 && <p className="chip font-semibold tabular-nums">{strings.kilnTonight(load, KILN_SPACE, kilnCost(shelf))}</p>}
+      {(shelf.some(canFire) || load > 0) && (
+        <button type="button" onClick={() => openKiln()} className="pill tabular-nums">
+          <KilnIcon />
+          {load > 0 ? strings.kilnTonight(program, load, kilnCost(shelf)) : strings.kilnEmpty}
+        </button>
+      )}
       {piece ? (
         <PieceCard key={piece.id} piece={piece} />
       ) : (

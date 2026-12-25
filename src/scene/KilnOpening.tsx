@@ -11,7 +11,7 @@ import { bodyColor } from './potMaterial';
 /** Seconds before the colours start to change, and how long that takes. */
 const PAUSE = 0.7;
 const CHANGE = 2.2;
-const TURNS_PER_SECOND = 0.1;
+const TURNS_PER_SECOND = 0.06;
 const HOT = new Color('#ff5a1a');
 
 /** The piece as it went in, which glows and then cools down with its fired colours. */
@@ -22,6 +22,10 @@ function FiredPot({ before, after }: Firing) {
   const glow = useRef<PointLight>(null);
   const seconds = useRef(0);
   const [from, to] = useMemo(() => [new Color(bodyColor(before)), new Color(bodyColor(after ?? before))], [after, before]);
+
+  // A fault comes around to the front just as the text appears.
+  const fault = after?.damage?.kind === 'kissed' ? after.damage.angle : after?.scorch?.angle;
+  const start = fault === undefined ? 0 : fault - Math.PI / 2 - (PAUSE + CHANGE) * TURNS_PER_SECOND * Math.PI * 2;
 
   useFrame((_, elapsed) => {
     seconds.current += Math.min(elapsed, 0.1);
@@ -38,7 +42,7 @@ function FiredPot({ before, after }: Firing) {
   return (
     <>
       <pointLight ref={glow} position={[0, 16, 26]} color="#ff9a52" distance={120} />
-      <group ref={turntable}>
+      <group ref={turntable} rotation-y={start}>
         {after ? <mesh geometry={geometry} material={material} castShadow receiveShadow /> : <Shards piece={before} />}
       </group>
     </>
@@ -69,7 +73,7 @@ function Shards({ piece }: { piece: Firing['before'] }) {
 
 /** The open kiln, with one piece at a time in front of the bricks. */
 export function KilnOpening() {
-  const firing = useGameStore((state) => (state.view === 'kiln' ? state.firings[0] : undefined));
+  const firing = useGameStore((state) => (state.view === 'opening' ? state.firings[0] : undefined));
   if (!firing) return null;
   return (
     <group position={[KILN_X, 0, 0]}>

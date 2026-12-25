@@ -35,7 +35,34 @@ export type Damage =
   /** The wall cracked while drying, from the rim down to this ring. */
   | { kind: 'crack'; ring: number }
   /** Glaze glued the foot to the kiln shelf. */
-  | { kind: 'stuck' };
+  | { kind: 'stuck' }
+  /** The glaze melted together with a neighbour's, at this height and in this direction. */
+  | { kind: 'kissed'; angle: number; height: number };
+
+export const PROGRAMS = ['bisque', 'glaze'] as const;
+/** What the kiln is set to. Everything in it gets the same firing. */
+export type Program = (typeof PROGRAMS)[number];
+
+export interface Kiln {
+  program: Program;
+  /** Height of the posts on each level that has a shelf above it, from the bottom. */
+  posts: number[];
+}
+
+/** Where a piece stands in the kiln, in centimetres from the middle of the shelf. */
+export interface Place {
+  level: number;
+  x: number;
+  z: number;
+}
+
+/** The side that stood too close to the elements. */
+export interface Scorch {
+  /** Direction from the middle of the pot, in radians. */
+  angle: number;
+  /** From 0 to 1. */
+  amount: number;
+}
 
 export interface Piece {
   id: number;
@@ -48,14 +75,15 @@ export interface Piece {
   dips: Dip[];
   /** The lowest part was wiped clean of glaze. */
   isFootWiped: boolean;
-  /** How hot this place in the kiln was. More heat makes glaze run farther. */
+  /** How hot this place in the kiln was. More heat makes glaze run farther, and too little leaves it dull. */
   heat: number;
+  scorch: Scorch | null;
   damage: Damage | null;
-  /** Will be fired tonight. */
-  isInKiln: boolean;
+  /** Set while the piece waits in the kiln for tonight's firing. */
+  place: Place | null;
 }
 
 export type Tool = 'shape' | 'smooth';
-export type View = 'wheel' | 'shelf' | 'glaze' | 'kiln';
+export type View = 'wheel' | 'shelf' | 'glaze' | 'kiln' | 'opening';
 /** Why a pot is close to collapsing. */
 export type Weakness = 'thin' | 'lean';

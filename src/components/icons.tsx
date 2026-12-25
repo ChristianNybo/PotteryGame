@@ -58,3 +58,9 @@ export const MoonIcon = () => (
     <path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z" />
   </svg>
 );
+
+export const KilnIcon = () => (
+  <svg {...props}>
+    <path d="M5 21V9c0-7 14-7 14 0v12zM3 21h18M12 11c.500 2 3 3 3 5a3 3 0 0 1-6 0c0-1.500 1-2 1.300-3 1 0 1.700-1 1.700-2z" />
+  </svg>
+);

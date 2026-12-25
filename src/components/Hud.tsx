@@ -9,6 +9,7 @@ import { BackIcon, ClayIcon, MoonIcon, ShelfIcon } from './icons';
 import { KilnControls } from './KilnControls';
 import { NewClayPanel } from './NewClayPanel';
 import { NewsPanel } from './NewsPanel';
+import { OpeningControls } from './OpeningControls';
 import { ShelfControls } from './ShelfControls';
 import { WheelControls } from './WheelControls';
 
@@ -22,6 +23,7 @@ const CONTROLS: Record<View, () => React.ReactNode> = {
   shelf: ShelfControls,
   glaze: GlazeControls,
   kiln: KilnControls,
+  opening: OpeningControls,
 };
 
 export function Hud() {
@@ -87,6 +89,12 @@ export function Hud() {
             {strings.backToWheel}
           </button>
         )}
+        {view === 'kiln' && (
+          <button type="button" onClick={() => setView('shelf')} className="pill">
+            <BackIcon />
+            {strings.backToShelf}
+          </button>
+        )}
         <p className="status mx-auto">
           <span className="font-bold">{strings.coins(money)}</span>
           <span>{strings.day(day)}</span>
@@ -97,7 +105,7 @@ export function Hud() {
             {strings.shelf(count, SHELF_SPACE)}
           </button>
         )}
-        {view === 'shelf' && (
+        {(view === 'shelf' || view === 'kiln') && (
           <button type="button" onClick={() => setIsNight(true)} className="pill">
             <MoonIcon />
             {strings.endDay}

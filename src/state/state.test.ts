@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
 import { createClay, LUMPS, shape, volumeOf } from '../clay/clay';
-import { BAG, KILN_SPACE, kilnCost, priceOf, START_CLAY, START_MONEY } from '../economy/prices';
+import { BAG, kilnCost, priceOf, START_CLAY, START_MONEY } from '../economy/prices';
 import type { Piece } from '../types';
 import { newPiece, SHELF_SPACE, spendable, useGameStore } from './gameStore';
 import { BACKUP_KEY, loadGame, parseSave, SAVE_KEY, saveGame, serializeGame } from './persistence';
@@ -68,7 +68,10 @@ test('a saved game comes back', () => {
   game().keepPot();
   game().saveShape(pot(2));
   game().endDay(() => 0.99);
-  game().toggleKiln(1);
+  useGameStore.setState(({ shelf }) => ({ shelf: shelf.map((piece) => ({ ...piece, moisture: 0 })) }));
+  game().addKilnShelf();
+  game().loadPiece(1, 1);
+  expect(game().shelf[0]!.place).not.toBeNull();
   saveGame(storage);
   const before = serializeGame();
   reset();
@@ -137,27 +140,59 @@ test('an empty bag leaves the wheel empty until clay is bought', () => {
   expect(game().clay).not.toBeNull();
 });
 
-test('the kiln has limited room, one piece is free, and the rest is paid when the day ends', () => {
-  place(...Array.from({ length: KILN_SPACE + 1 }, () => ({ moisture: 0 })));
+test('one piece is fired for free, and the rest is paid when the day ends', () => {
+  place({ moisture: 0 }, { moisture: 0 }, { moisture: 0 });
   useGameStore.setState({ money: 100 });
-  expect(game().toggleKiln(1)).toBe(true);
+  expect(game().loadPiece(1, 0)).toBeNull();
   expect(spendable(game())).toBe(100);
-  for (let id = 2; id <= KILN_SPACE; id++) expect(game().toggleKiln(id)).toBe(true);
-  expect(game().toggleKiln(KILN_SPACE + 1)).toBe(false);
+  expect(game().loadPiece(2, 0)).toBeNull();
   const cost = kilnCost(game().shelf);
   expect(cost).toBeGreaterThan(0);
   game().endDay();
-  expect(game()).toMatchObject({ money: 100 - cost, day: 2, view: 'kiln' });
-  expect(game().firings).toHaveLength(KILN_SPACE);
-  for (let i = 0; i < KILN_SPACE; i++) game().nextFiring();
+  expect(game()).toMatchObject({ money: 100 - cost, day: 2, view: 'opening' });
+  expect(game().firings).toHaveLength(2);
+  expect(game().shelf.map(({ stage }) => stage)).toEqual(['bisque', 'bisque', 'raw']);
+  for (let i = 0; i < 2; i++) game().nextFiring();
   expect(game()).toMatchObject({ firings: [], view: 'shelf' });
 });
 
 test('a firing that cannot be paid is refused', () => {
   place({ moisture: 0 }, { moisture: 0 });
   useGameStore.setState({ money: 0 });
-  expect(game().toggleKiln(1)).toBe(true);
-  expect(game().toggleKiln(2)).toBe(false);
+  expect(game().loadPiece(1, 0)).toBeNull();
+  expect(game().loadPiece(2, 0)).toBe('money');
+});
+
+const dip = { glaze: 'snow', depth: 3, angle: 0, seconds: 3 } as const;
+
+test('bisque and glaze are never fired together', () => {
+  place({ moisture: 0 }, { stage: 'bisque', moisture: 0, dips: [dip] });
+  expect(game().loadPiece(1, 0)).toBeNull();
+  expect(game().loadPiece(2, 0)).toBe('program');
+  // Changing the program takes out what does not belong in it.
+  game().setProgram('glaze');
+  expect(game().shelf[0]!.place).toBeNull();
+  expect(game().loadPiece(2, 0)).toBeNull();
+  // An empty kiln is set to what the piece needs.
+  game().unloadPiece(2);
+  game().openKiln(1);
+  expect(game()).toMatchObject({ view: 'kiln', selectedPiece: 1, kiln: { program: 'bisque' } });
+});
+
+test('kiln shelves are added, raised and removed', () => {
+  place({ moisture: 0 });
+  game().loadPiece(1, 0);
+  expect(game().addKilnShelf()).toBe(true);
+  const [posts] = game().kiln.posts;
+  game().changePosts(0, -20);
+  expect(game().kiln.posts[0]).toBe(posts);
+  game().changePosts(0, 2);
+  expect(game().kiln.posts[0]).toBe(posts! + 2);
+  game().changePosts(0, 500);
+  expect(game().kiln.posts[0]).toBeLessThan(60);
+  expect(game().addKilnShelf()).toBe(false);
+  game().removeKilnShelf();
+  expect(game().kiln.posts).toEqual([]);
 });
 
 test('selling pays the shown price, and unfired pots cannot be sold', () => {
@@ -179,13 +214,13 @@ test('a pot goes from clay to sold', () => {
   game().saveShape(pot(1));
   game().keepPot();
   while (game().shelf[0]!.moisture > 0) game().endDay(() => 0.99);
-  expect(game().toggleKiln(1)).toBe(true);
+  game().openKiln(1);
   game().endDay(() => 0.5);
   expect(game().shelf[0]!.stage).toBe('bisque');
-  expect(game().toggleKiln(1)).toBe(false);
+  expect(game().loadPiece(1, 0)).toBe('unfit');
   game().startGlazing(1);
   game().addDip(1, { glaze: 'cobalt', depth: 3, angle: 0.1, seconds: 3 });
-  expect(game().toggleKiln(1)).toBe(true);
+  game().openKiln(1);
   game().endDay(() => 0.5);
   expect(game().shelf[0]).toMatchObject({ stage: 'finished', damage: null });
   expect(game().sellPiece(1)).toBeGreaterThan(10);
@@ -193,6 +228,6 @@ test('a pot goes from clay to sold', () => {
 
 test('wet clay cannot go in the kiln', () => {
   place({ moisture: 1 }, { moisture: 0.5 });
-  expect(game().toggleKiln(1)).toBe(false);
-  expect(game().toggleKiln(2)).toBe(true);
+  expect(game().loadPiece(1, 0)).toBe('unfit');
+  expect(game().loadPiece(2, 0)).toBeNull();
 });

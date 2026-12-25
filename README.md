@@ -39,7 +39,11 @@ Every push to `main` is tested and deployed to GitHub Pages. This needs *Setting
 - [ ] A pot on the shelf offers three ways to dry, each with the number of nights and the risk. An uneven pot is riskier than an even one.
 - [ ] Clay gets lighter as it dries, and a covered pot stands under plastic. A cracked pot shows the crack, and the morning message says why.
 - [ ] Only pots that are no longer wet can be fired, with a warning if they are still damp.
-- [ ] The kiln takes four pieces a night. The cheapest is free, and the rest is paid when the day ends.
+- [ ] The cheapest piece in the kiln is free, and the rest is paid when the day ends.
+- [ ] Bisque and glaze are never fired together. Changing the program takes out the pieces that do not belong.
+- [ ] Pieces slide along each other, the wall and the posts, and never overlap.
+- [ ] Shelves can be added, raised, lowered and removed. Posts are never shorter than the tallest pot, and the lid always closes.
+- [ ] Glazed pots get a warning sign when they touch, stand too close to the elements, or stand too cool. The kiln keeps every promise.
 - [ ] *End day* opens the kiln piece by piece. Colours change from chalky to fired, and the text explains the result.
 
 **Glazing**
@@ -110,7 +114,19 @@ The risk is shown before the day ends, as *safe*, *risky* or *likely to crack*, 
 ## Firing
 
 - **Bisque firing** hardens the dry clay so that it can be glazed. **Glaze firing** melts the glaze.
-- A kiln fires overnight, costs money per firing and has limited room. Filling it well is part of the game.
+- A kiln fires overnight, costs money and has limited room. Filling it well is part of the game.
+- A kiln has one **program** a night: bisque or glaze. A player who owns two kilns can run both on the same night. More programs, with other temperatures and speeds, can follow.
+- The player **loads the kiln by hand**: places each piece, and sets shelves on posts. Three posts carry each shelf and always stand above each other.
+
+| When loading | What happens |
+|---|---|
+| Unfired or unglazed pieces touch | Nothing, so a bisque firing can be packed tightly |
+| Glazed walls are closer than 5 mm | The glaze melts together and leaves a scar on both |
+| Glaze is closer than 3 cm to the elements | That side turns brown and blisters, and glaze runs farther there |
+| Middle of the kiln | Hottest, so glaze runs more |
+| Bottom and top | Cooler. A crowded shelf there can leave the glaze dull |
+| Damp clay | Bursts |
+
 - Opening the kiln the next morning is the big moment of the day. Glazes look dull and chalky before firing, and get their real colour in the fire.
 
 | Problem | Cause | How to avoid it |
@@ -218,10 +234,13 @@ export interface Piece {
   drying: DryingMethod;
   dips: Dip[];
   isFootWiped: boolean;
-  /** How hot this place in the kiln was. More heat makes glaze run farther. */
+  /** How hot this place in the kiln was. More heat makes glaze run farther, and too little leaves it dull. */
   heat: number;
+  /** The side that stood too close to the elements. */
+  scorch: Scorch | null;
   damage: Damage | null;
-  isInKiln: boolean;
+  /** Level and position in the kiln, while it waits for tonight's firing. */
+  place: Place | null;
 }
 ```
 
@@ -241,7 +260,7 @@ One milestone at a time, and each one is playable.
 | Milestone | Contents | Done when |
 | --- | --- | --- |
 | **1. The wheel** | Shaping with constant clay, wobble and collapse, cutaway view, a shelf to keep pots on, phone layout | Shaping a pot on a real phone is fun without any goal |
-| **2. The full loop** | Days, drying and cracks, shared kiln, bisque and glaze firing, dipping with a few glazes, simple selling, saving | A pot can go from clay to sold, and every failure is understandable |
+| **2. The full loop** | Days, drying and cracks, shared kiln, loading the kiln, bisque and glaze firing, dipping with a few glazes, simple selling, saving | A pot can go from clay to sold, and every failure is understandable |
 | **3. The studio** | Shop, own kilns, more shelves, brushing, hand building, demand and reputation, backup file | There is always a next thing worth saving up for |
 | **4. Casting** | Moulds from own pieces, casting, copies and wear, orders | Designing a piece for casting is a real choice |
 | **5. The business** | Helpers, recipes, automation, more places to sell | The studio runs by itself, and making originals still pays off |

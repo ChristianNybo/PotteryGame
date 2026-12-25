@@ -1,41 +1,181 @@
 import { nameShape } from '../clay/measure';
-import type { Firing } from '../economy/night';
-import { outlookOf } from '../glaze/layers';
+import { kilnCost } from '../economy/prices';
 import { strings } from '../i18n/en';
-import { useGameStore } from '../state/gameStore';
+import { crowding, levelMood, warningsFor } from '../kiln/heat';
+import { addShelf, isLoaded, levelCount, onLevel, programFor, shortestPosts, spareHeight, type Loaded } from '../kiln/loading';
+import { canFire, kilnLoad, useGameStore } from '../state/gameStore';
+import { PROGRAMS, type Clay } from '../types';
 
-type Result = keyof typeof strings.results;
-
-function resultOf({ after }: Firing): Result {
-  if (!after) return 'burst';
-  if (after.stage === 'bisque') return 'bisque';
-  if (after.damage) return 'stuck';
-  const outlook = outlookOf(after);
-  if (outlook === 'patchy') return 'patchy';
-  return outlook === 'good' ? 'good' : 'runs';
+/** The outline of a pot, to choose it by. */
+function Outline({ clay }: { clay: Clay }) {
+  let bottom = 0;
+  const side = clay.radius.map((radius, i) => {
+    bottom += clay.height[i]!;
+    return [radius, -bottom] as const;
+  });
+  const wide = Math.max(...clay.radius);
+  const size = Math.max(wide * 2, bottom);
+  const points = [[clay.radius[0]!, 0] as const, ...side];
+  const path = [...points, ...points.map(([x, y]) => [-x, y] as const).reverse()].map((point) => point.join(',')).join(' ');
+  return (
+    <svg viewBox={`${-size / 2} ${-size} ${size} ${size}`} className="size-9" aria-hidden>
+      <polygon points={path} fill="#b9714a" />
+    </svg>
+  );
 }
 
-/** Says how the firing went, once the colours have had time to appear. */
-export function KilnControls() {
-  const firings = useGameStore((state) => state.firings);
-  const nextFiring = useGameStore((state) => state.nextFiring);
-  const [firing] = firings;
-  if (!firing) return null;
-  const { title, text } = strings.results[resultOf(firing)];
+function LoadedPiece({ piece }: { piece: Loaded }) {
+  const shelf = useGameStore((state) => state.shelf);
+  const kiln = useGameStore((state) => state.kiln);
+  const unloadPiece = useGameStore((state) => state.unloadPiece);
+  const warnings = warningsFor(kiln, shelf, piece);
   return (
-    <div key={firing.before.id} role="status" className="card">
-      <p className="text-sm text-stone-600">{strings.kilnOpened(firings.length)}</p>
-      <div className="appear">
-        <p className="text-lg font-bold">
-          {strings.shapes[nameShape(firing.before.clay)]}: {title}
-        </p>
-        <p className="text-stone-700">{text}</p>
+    <div className="loaded flex items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <p className="font-bold">{strings.shapes[nameShape(piece.clay)]}</p>
+        {warnings.length === 0 ? (
+          <p className="text-sm text-green-900">{strings.goodPlace}</p>
+        ) : (
+          warnings.map((warning) => (
+            <p key={warning} className="text-sm font-semibold text-red-900">
+              {strings.kilnWarnings[warning]}
+            </p>
+          ))
+        )}
       </div>
-      <div className="buttons flex">
-        <button type="button" onClick={nextFiring} className="primary">
-          {firings.length > 1 ? strings.next : strings.toShelf}
-        </button>
+      <button type="button" onClick={() => unloadPiece(piece.id)} className="secondary !min-h-12 !flex-none">
+        {strings.takeOut}
+      </button>
+    </div>
+  );
+}
+
+/** Pieces that can be put on the chosen shelf. */
+function Waiting({ level }: { level: number }) {
+  const shelf = useGameStore((state) => state.shelf);
+  const program = useGameStore((state) => state.kiln.program);
+  const loadPiece = useGameStore((state) => state.loadPiece);
+  const waiting = shelf.filter((piece) => canFire(piece) && !piece.place && programFor(piece) === program);
+  if (waiting.length === 0) return <p className="text-sm text-stone-600">{strings.noneWaiting[program]}</p>;
+  return (
+    <div>
+      <p className="mb-1 text-sm font-semibold">{strings.waiting}</p>
+      <div className="waiting">
+        {waiting.map(({ id, clay }) => (
+          <button key={id} type="button" onClick={() => loadPiece(id, level)} className="choice !flex-none px-2.5 !text-xs">
+            <Outline clay={clay} />
+            {strings.shapes[nameShape(clay)]}
+          </button>
+        ))}
       </div>
     </div>
+  );
+}
+
+/** Length of the posts that carry the shelf above, or a way to take an empty top shelf out. */
+function ShelfRow({ level }: { level: number }) {
+  const shelf = useGameStore((state) => state.shelf);
+  const kiln = useGameStore((state) => state.kiln);
+  const { changePosts, removeKilnShelf } = useGameStore.getState();
+  const height = kiln.posts[level];
+  if (height === undefined) {
+    if (level === 0 || onLevel(shelf, level).length > 0) return null;
+    return (
+      <button type="button" onClick={removeKilnShelf} className="secondary !min-h-11 !flex-none">
+        {strings.removeShelf}
+      </button>
+    );
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <span className="flex-1 text-sm font-semibold tabular-nums">{strings.posts(height)}</span>
+      <button
+        type="button"
+        aria-label={strings.shorterPosts}
+        disabled={height <= shortestPosts(shelf, level)}
+        onClick={() => changePosts(level, -1)}
+        className="secondary !min-h-11 !flex-none px-5 text-xl"
+      >
+        −
+      </button>
+      <button
+        type="button"
+        aria-label={strings.longerPosts}
+        disabled={spareHeight(kiln, shelf) < 1}
+        onClick={() => changePosts(level, 1)}
+        className="secondary !min-h-11 !flex-none px-5 text-xl"
+      >
+        +
+      </button>
+    </div>
+  );
+}
+
+/** Everything about tonight's firing: the program, the shelves and where each piece stands. */
+export function KilnControls() {
+  const shelf = useGameStore((state) => state.shelf);
+  const kiln = useGameStore((state) => state.kiln);
+  const level = useGameStore((state) => state.level);
+  const refusal = useGameStore((state) => state.refusal);
+  const selected = useGameStore((state) => state.shelf.find(({ id }) => id === state.selectedPiece));
+  const { setProgram, setLevel, addKilnShelf } = useGameStore.getState();
+  const load = kilnLoad(shelf);
+  const problems = shelf.filter(isLoaded).filter((piece) => warningsFor(kiln, shelf, piece).length > 0).length;
+  const isCrowded = level !== null && kiln.program === 'glaze' && crowding(shelf, level) > 0.35;
+
+  return (
+    <>
+      <p role="status" className={`chip ${refusal ? 'font-semibold text-red-900' : 'font-semibold tabular-nums'}`}>
+        {refusal ? strings.refusals[refusal] : strings.kilnSummary(load, kilnCost(shelf), problems)}
+      </p>
+      <div className="card !gap-2.5 !p-3">
+        <div className="programs flex gap-1.5">
+          {PROGRAMS.map((program) => (
+            <button
+              key={program}
+              type="button"
+              aria-pressed={kiln.program === program}
+              onClick={() => program !== kiln.program && setProgram(program)}
+              className="choice !min-h-12"
+            >
+              {strings.programs[program].name}
+              <span className="text-xs font-normal">{strings.programs[program].heat}</span>
+            </button>
+          ))}
+        </div>
+        <div className="levels flex flex-wrap gap-1.5">
+          <button type="button" aria-pressed={level === null} onClick={() => setLevel(null)} className="choice !min-h-11">
+            {strings.wholeKiln}
+          </button>
+          {Array.from({ length: levelCount(kiln) }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-pressed={level === i}
+              aria-label={strings.level(i + 1)}
+              onClick={() => setLevel(i)}
+              className="choice !min-h-11 min-w-11"
+            >
+              {i + 1}
+              <span className="text-xs font-normal">{strings.moods[levelMood(kiln, shelf, i)]}</span>
+            </button>
+          ))}
+          <button type="button" disabled={!addShelf(kiln, shelf)} onClick={addKilnShelf} className="choice !min-h-11 disabled:text-stone-400">
+            {strings.addShelf}
+          </button>
+        </div>
+        {selected && isLoaded(selected) ? (
+          <LoadedPiece piece={selected} />
+        ) : level === null ? (
+          <p className="text-sm text-stone-600">{strings.wholeKilnHint}</p>
+        ) : (
+          <>
+            <Waiting level={level} />
+            {isCrowded && <p className="text-sm font-semibold text-amber-900">{strings.crowded}</p>}
+            <ShelfRow level={level} />
+          </>
+        )}
+      </div>
+    </>
   );
 }

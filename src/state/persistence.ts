@@ -1,17 +1,18 @@
 import { createClay, innerRadius, LUMPS, RINGS } from '../clay/clay';
 import { START_CLAY, START_MONEY } from '../economy/prices';
 import { MAX_DIPS } from '../glaze/layers';
-import { CLAY_SIZES, DRYING_METHODS, GLAZES, type Clay, type ClaySize, type Damage, type Dip, type Piece } from '../types';
-import { canFire, newPiece, SHELF_SPACE, useGameStore } from './gameStore';
+import { fitPosts, findPlace, KILN, programFor, SHORTEST_POSTS, slideTo, spareHeight, type Loaded } from '../kiln/loading';
+import { CLAY_SIZES, DRYING_METHODS, GLAZES, type Clay, type ClaySize, type Damage, type Dip, type Kiln, type Piece, type Place, type Scorch } from '../types';
+import { canFire, EMPTY_KILN, newPiece, SHELF_SPACE, useGameStore } from './gameStore';
 
 export const SAVE_KEY = 'pottery-game:save';
 /** Keeps the last save that could not be read, so it can still be rescued. */
 export const BACKUP_KEY = 'pottery-game:save-backup';
 const SAVE_DELAY_MS = 300;
 
-/** Version 1 had only the wheel and the shelf. */
+/** Version 1 had only the wheel and the shelf. Version 2 had no places in the kiln. */
 export interface SaveState {
-  schemaVersion: 2;
+  schemaVersion: 3;
   day: number;
   money: number;
   clayStock: number;
@@ -21,6 +22,7 @@ export interface SaveState {
   hasLump: boolean;
   claySize: ClaySize;
   shelf: Piece[];
+  kiln: Kiln;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -53,7 +55,44 @@ function parseDip(value: unknown): Dip[] {
 function parseDamage(value: unknown): Damage | null {
   if (!isRecord(value)) return null;
   if (value.kind === 'stuck') return { kind: 'stuck' };
+  if (value.kind === 'kissed' && isWithin(value.angle, -4, 4) && isWithin(value.height, 0, KILN.height)) {
+    return { kind: 'kissed', angle: value.angle, height: value.height };
+  }
   return value.kind === 'crack' && isCount(value.ring, 0) && value.ring < RINGS ? { kind: 'crack', ring: value.ring } : null;
+}
+
+function parseScorch(value: unknown): Scorch | null {
+  if (!isRecord(value) || !isWithin(value.angle, -4, 4) || !isWithin(value.amount, 0, 1)) return null;
+  return { angle: value.angle, amount: value.amount };
+}
+
+function parsePlace(value: unknown): Place | null {
+  if (!isRecord(value) || !isCount(value.level, 0)) return null;
+  const { level, x, z } = value;
+  return isWithin(x, -KILN.radius, KILN.radius) && isWithin(z, -KILN.radius, KILN.radius) ? { level, x, z } : null;
+}
+
+function parseKiln(value: unknown): Kiln {
+  if (!isRecord(value) || !Array.isArray(value.posts)) return EMPTY_KILN;
+  const posts = value.posts.filter((height): height is number => isWithin(height, SHORTEST_POSTS, KILN.height));
+  const kiln: Kiln = { program: value.program === 'glaze' ? 'glaze' : 'bisque', posts };
+  return spareHeight(kiln, []) >= 0 ? kiln : { ...kiln, posts: [] };
+}
+
+/** Puts pieces back in the kiln one by one, and leaves out those that do not fit. */
+function reload(kiln: Kiln, pieces: Piece[], places: (Place | null)[]): { kiln: Kiln; shelf: Piece[] } {
+  let shelf = pieces;
+  places.forEach((place, i) => {
+    const piece = shelf[i]!;
+    if (!place || place.level > kiln.posts.length || !canFire(piece) || programFor(piece) !== kiln.program) return;
+    const standing: Loaded = { ...piece, place };
+    const free = slideTo(kiln, shelf, standing, place.x, place.z) ?? findPlace(kiln, shelf, piece, place.level);
+    if (!free) return;
+    const next = shelf.map((other) => (other === piece ? { ...piece, place: free } : other));
+    const fitted = fitPosts(kiln, next);
+    if (fitted) [kiln, shelf] = [fitted, next];
+  });
+  return { kiln, shelf };
 }
 
 /** Anything missing or damaged, apart from the shape, falls back to a freshly thrown pot. */
@@ -63,7 +102,7 @@ function parsePiece(value: unknown, id: number): Piece | null {
   if (!clay) return null;
   const fresh = newPiece(id, clay);
   const stage = (['raw', 'bisque', 'finished'] as const).find((known) => known === value.stage) ?? fresh.stage;
-  const piece: Piece = {
+  return {
     ...fresh,
     stage,
     moisture: stage !== 'raw' ? 0 : isWithin(value.moisture, 0, 1) ? value.moisture : fresh.moisture,
@@ -71,9 +110,9 @@ function parsePiece(value: unknown, id: number): Piece | null {
     dips: stage !== 'raw' && Array.isArray(value.dips) ? value.dips.flatMap(parseDip).slice(0, MAX_DIPS) : [],
     isFootWiped: value.isFootWiped === true,
     heat: isWithin(value.heat, 0.5, 1.5) ? value.heat : fresh.heat,
+    scorch: parseScorch(value.scorch),
     damage: parseDamage(value.damage),
   };
-  return { ...piece, isInKiln: value.isInKiln === true && canFire(piece) };
 }
 
 /** Returns null if the text is not a save this version understands. Skips single damaged pots. */
@@ -84,22 +123,25 @@ export function parseSave(text: string): SaveState | null {
   } catch {
     return null;
   }
-  if (!isRecord(data) || (data.schemaVersion !== 1 && data.schemaVersion !== 2) || !Array.isArray(data.shelf)) return null;
-  const shelf: Piece[] = [];
+  if (!isRecord(data) || ![1, 2, 3].includes(data.schemaVersion as number) || !Array.isArray(data.shelf)) return null;
+  const pieces: Piece[] = [];
+  const places: (Place | null)[] = [];
   for (const item of data.shelf) {
-    const piece = parsePiece(item, shelf.length + 1);
-    if (piece && shelf.length < SHELF_SPACE) shelf.push(piece);
+    const piece = parsePiece(item, pieces.length + 1);
+    if (!piece || pieces.length >= SHELF_SPACE) continue;
+    pieces.push(piece);
+    places.push(parsePlace((item as Record<string, unknown>).place));
   }
   const claySize = CLAY_SIZES.find((size) => size === data.claySize) ?? 'medium';
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     day: isCount(data.day, 1) ? data.day : 1,
     money: isCount(data.money, 0) ? data.money : START_MONEY,
     clayStock: isWithin(data.clayStock, 0, 1e9) ? data.clayStock : START_CLAY - LUMPS[claySize],
     wheel: parseClay(data.wheel),
     hasLump: data.hasLump !== false,
     claySize,
-    shelf,
+    ...reload(parseKiln(data.kiln), pieces, places),
   };
 }
 
@@ -112,9 +154,9 @@ const compact = ({ radius, height, volume, floor }: Clay): Clay => ({
 });
 
 export function serializeGame(): string {
-  const { day, money, clayStock, clay, claySize, isShaped, collapse, shelf } = useGameStore.getState();
+  const { day, money, clayStock, clay, claySize, isShaped, collapse, shelf, kiln } = useGameStore.getState();
   const save: SaveState = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     day,
     money,
     clayStock,
@@ -122,6 +164,7 @@ export function serializeGame(): string {
     hasLump: clay !== null,
     claySize,
     shelf: shelf.map((piece) => ({ ...piece, clay: compact(piece.clay) })),
+    kiln,
   };
   return JSON.stringify(save);
 }
@@ -175,7 +218,7 @@ export function startPersistence() {
     timer = undefined;
     saveGame(storage);
   };
-  const saved = ['clay', 'claySize', 'collapse', 'shelf', 'day', 'money', 'clayStock'] as const;
+  const saved = ['clay', 'claySize', 'collapse', 'shelf', 'day', 'money', 'clayStock', 'kiln'] as const;
   useGameStore.subscribe((now, before) => {
     if (saved.every((key) => now[key] === before[key])) return;
     window.clearTimeout(timer);

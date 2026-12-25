@@ -12,8 +12,14 @@ const TOO_THIN = 0.5;
 /** Glaze runs above this thickness, or earlier if it is fluid. */
 const RUNS_ABOVE = 1.2;
 const RUN_LENGTH = 4;
-/** The hottest and coolest places in the kiln. */
-export const HEAT = { low: 0.7, high: 1.3 };
+/** The coolest and hottest places in the kiln, away from the elements. */
+export const HEAT = { low: 0.65, high: 1.13 };
+/** Glaze does not melt properly below this heat. */
+export const DULL_BELOW = 0.76;
+/** How much farther glaze runs on a side that is scorched. */
+export const SCORCH_RUN = 0.9;
+
+export const hottestSide = ({ heat, scorch }: Pick<Piece, 'heat' | 'scorch'>) => heat * (1 + SCORCH_RUN * (scorch?.amount ?? 0));
 
 export const coatOf = (seconds: number) => Math.min(seconds / IDEAL_SECONDS, THICKEST);
 

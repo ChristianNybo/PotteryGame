@@ -2,15 +2,19 @@ import { create } from 'zustand';
 import { createClay, LUMPS, volumeOf } from '../clay/clay';
 import { isSoft } from '../clay/drying';
 import { passNight, type Firing, type Night } from '../economy/night';
-import { BAG, FOUND_CLAY, KILN_SPACE, kilnCost, priceOf, START_CLAY, START_MONEY } from '../economy/prices';
+import { BAG, FOUND_CLAY, kilnCost, priceOf, START_CLAY, START_MONEY } from '../economy/prices';
 import { MAX_DIPS } from '../glaze/layers';
-import { CLAY_SIZES, type Clay, type ClaySize, type Dip, type DryingMethod, type GlazeId, type Piece, type Tool, type View, type Weakness } from '../types';
+import { addShelf, findPlace, fitPosts, isLoaded, levelCount, onLevel, programFor, shortestPosts, slideTo, spareHeight } from '../kiln/loading';
+import { CLAY_SIZES, type Clay, type ClaySize, type Dip, type DryingMethod, type GlazeId, type Kiln, type Piece, type Program, type Tool, type View, type Weakness } from '../types';
 
 export const SHELF_SPACE = 12;
 
 export interface News extends Pick<Night, 'cracked' | 'dried'> {
   hasFoundClay: boolean;
 }
+
+/** Why a piece cannot go in the kiln. */
+export type Refusal = 'unfit' | 'program' | 'money' | 'room' | 'height';
 
 export interface GameState {
   day: number;
@@ -33,6 +37,11 @@ export interface GameState {
   /** Why the pot on the wheel folded. */
   collapse: Weakness | null;
   selectedPiece: number | null;
+  kiln: Kiln;
+  /** The kiln shelf that is being loaded, or null to look at the whole kiln. */
+  level: number | null;
+  /** Why the last piece could not go in the kiln. */
+  refusal: Refusal | null;
   /** The bucket that is ready for dipping. */
   glaze: GlazeId;
   /** Pieces from last night's kiln that have not been looked at yet. */
@@ -55,8 +64,21 @@ export interface GameState {
   /** Gives the clay back if the piece was never fired. */
   discardPiece: (id: number) => void;
   setDrying: (id: number, method: DryingMethod) => void;
-  /** Books a place in tonight's kiln, or gives it up. Returns false if there is no room or money. */
-  toggleKiln: (id: number) => boolean;
+  /** Sets what the kiln will do. Pieces that need the other firing are taken out. */
+  setProgram: (program: Program) => void;
+  setLevel: (level: number | null) => void;
+  /** Goes to the kiln, and puts a piece in it if one is given. */
+  openKiln: (id?: number) => void;
+  /** Puts a piece on a free place. Returns null, or the reason why it was not possible. */
+  loadPiece: (id: number, level: number) => Refusal | null;
+  movePiece: (id: number, x: number, z: number) => void;
+  unloadPiece: (id: number) => void;
+  /** Adds a shelf above the top one. Returns false if there is no room. */
+  addKilnShelf: () => boolean;
+  /** Removes the top shelf if it is empty. */
+  removeKilnShelf: () => void;
+  /** Makes the posts on a level longer or shorter, as far as the pieces and the lid allow. */
+  changePosts: (level: number, by: number) => void;
   startGlazing: (id: number) => void;
   setGlaze: (glaze: GlazeId) => void;
   addDip: (id: number, dip: Dip) => void;
@@ -73,12 +95,12 @@ export interface GameState {
 
 /** Coins that are not needed for tonight's firing. */
 export const spendable = ({ money, shelf }: Pick<GameState, 'money' | 'shelf'>) => money - kilnCost(shelf);
-export const kilnLoad = (shelf: Piece[]) => shelf.filter(({ isInKiln }) => isInKiln).length;
+export const kilnLoad = (shelf: Piece[]) => shelf.filter(isLoaded).length;
 
 /** Whether a piece can go in the kiln, apart from room and money. Leather-hard clay is allowed, and risky. */
 export const canFire = (piece: Piece) =>
   !piece.damage && (piece.stage === 'raw' ? !isSoft(piece) : piece.stage === 'bisque' && piece.dips.length > 0);
-export const canSell = ({ stage, isInKiln }: Piece) => stage !== 'raw' && !isInKiln;
+export const canSell = ({ stage, place }: Piece) => stage !== 'raw' && !place;
 
 const nextId = (shelf: Piece[]) => Math.max(0, ...shelf.map(({ id }) => id)) + 1;
 export const newPiece = (id: number, clay: Clay): Piece => ({
@@ -91,8 +113,11 @@ export const newPiece = (id: number, clay: Clay): Piece => ({
   isFootWiped: false,
   heat: 1,
   damage: null,
-  isInKiln: false,
+  scorch: null,
+  place: null,
 });
+
+export const EMPTY_KILN: Kiln = { program: 'bisque', posts: [] };
 
 /** Puts a lump on the wheel, or a smaller one if there is too little clay. */
 function freshLump(size: ClaySize, stock: number) {
@@ -126,6 +151,9 @@ export const useGameStore = create<GameState>()((set, get) => {
     view: 'wheel',
     isCutaway: false,
     selectedPiece: null,
+    kiln: EMPTY_KILN,
+    level: 0,
+    refusal: null,
     glaze: 'celadon',
     firings: [],
     news: null,
@@ -175,19 +203,80 @@ export const useGameStore = create<GameState>()((set, get) => {
       }));
     },
     setDrying: (id, drying) => change(id, () => ({ drying })),
-    toggleKiln: (id) => {
-      const { shelf, money } = get();
+    setProgram: (program) =>
+      set(({ kiln, shelf }) => ({
+        kiln: { ...kiln, program },
+        shelf: shelf.map((piece) => (piece.place && programFor(piece) !== program ? { ...piece, place: null } : piece)),
+        selectedPiece: null,
+        refusal: null,
+      })),
+    setLevel: (level) => set({ level, selectedPiece: null, refusal: null }),
+    openKiln: (id) => {
+      const { shelf, kiln } = get();
+      const piece = id === undefined ? undefined : find(id);
+      if (piece && kilnLoad(shelf) === 0) set({ kiln: { ...kiln, program: programFor(piece) } });
+      set({ view: 'kiln', refusal: null, selectedPiece: null, level: piece?.place?.level ?? 0 });
+      if (!piece) return;
+      if (piece.place) {
+        set({ selectedPiece: piece.id });
+        return;
+      }
+      for (let level = 0; level < levelCount(get().kiln); level++) {
+        if (get().loadPiece(piece.id, level) === null) return;
+      }
+    },
+    loadPiece: (id, level) => {
+      const { shelf, kiln, money } = get();
+      const refuse = (refusal: Refusal) => {
+        set({ refusal });
+        return refusal;
+      };
       const piece = find(id);
-      if (!piece || !canFire(piece)) return false;
-      const next = shelf.map((other) => (other === piece ? { ...piece, isInKiln: !piece.isInKiln } : other));
-      if (!piece.isInKiln && (kilnLoad(next) > KILN_SPACE || kilnCost(next) > money)) return false;
-      set({ shelf: next });
+      if (!piece || !canFire(piece) || piece.place) return refuse('unfit');
+      if (programFor(piece) !== kiln.program) return refuse('program');
+      const place = findPlace(kiln, shelf, piece, level);
+      if (!place) return refuse('room');
+      const next = shelf.map((other) => (other === piece ? { ...piece, place } : other));
+      const fitted = fitPosts(kiln, next);
+      if (!fitted) return refuse('height');
+      if (kilnCost(next) > money) return refuse('money');
+      set({ shelf: next, kiln: fitted, level, selectedPiece: id, refusal: null });
+      return null;
+    },
+    movePiece: (id, x, z) => {
+      const { shelf, kiln } = get();
+      const piece = find(id);
+      const place = piece && isLoaded(piece) ? slideTo(kiln, shelf, piece, x, z) : null;
+      if (place) change(id, () => ({ place }));
+    },
+    unloadPiece: (id) => {
+      change(id, () => ({ place: null }));
+      set({ selectedPiece: null, refusal: null });
+    },
+    addKilnShelf: () => {
+      const { kiln, shelf } = get();
+      const next = addShelf(kiln, shelf);
+      if (!next) return false;
+      set({ kiln: next.kiln, shelf: next.pieces, level: next.kiln.posts.length, selectedPiece: null, refusal: null });
       return true;
+    },
+    removeKilnShelf: () => {
+      const { kiln, shelf, level } = get();
+      const top = kiln.posts.length;
+      if (top === 0 || onLevel(shelf, top).length > 0) return;
+      set({ kiln: { ...kiln, posts: kiln.posts.slice(0, -1) }, level: level === null ? null : Math.min(level, top - 1) });
+    },
+    changePosts: (level, by) => {
+      const { kiln, shelf } = get();
+      const now = kiln.posts[level];
+      if (now === undefined) return;
+      const height = Math.max(now + Math.min(by, Math.floor(spareHeight(kiln, shelf))), shortestPosts(shelf, level));
+      set({ kiln: { ...kiln, posts: kiln.posts.map((other, i) => (i === level ? height : other)) } });
     },
     startGlazing: (id) => {
       if (find(id)?.stage !== 'bisque') return;
       // Taken out of the kiln, since the glaze is about to change.
-      change(id, () => ({ isInKiln: false }));
+      change(id, () => ({ place: null }));
       set({ selectedPiece: id, view: 'glaze' });
     },
     setGlaze: (glaze) => set({ glaze }),
@@ -210,8 +299,8 @@ export const useGameStore = create<GameState>()((set, get) => {
       return true;
     },
     endDay: (random = Math.random) => {
-      const { shelf, money, day, claySize } = get();
-      const night = passNight(shelf, random);
+      const { shelf, money, day, claySize, kiln } = get();
+      const night = passNight(shelf, kiln, random);
       const left = money - kilnCost(shelf);
       const hasNothing = allClay() < LUMPS.small && left < BAG.price && !night.shelf.some((piece) => canSell(piece));
       const { cracked, dried } = night;
@@ -221,8 +310,9 @@ export const useGameStore = create<GameState>()((set, get) => {
         shelf: night.shelf,
         firings: night.firings,
         news: cracked.length > 0 || dried.length > 0 || hasNothing ? { cracked, dried, hasFoundClay: hasNothing } : null,
-        view: night.firings.length > 0 ? 'kiln' : 'shelf',
+        view: night.firings.length > 0 ? 'opening' : 'shelf',
         selectedPiece: null,
+        level: 0,
       });
       if (hasNothing) set(freshLump(claySize, allClay() + FOUND_CLAY));
     },

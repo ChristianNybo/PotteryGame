@@ -4,12 +4,12 @@ import { useMemo, useRef } from 'react';
 import type { DirectionalLight } from 'three';
 import { useGameStore } from '../state/gameStore';
 import type { View } from '../types';
-import { GLAZE_X, KILN_X } from './framing';
+import { GLAZE_X, KILN_X, LOADING_X } from './framing';
 import { plaster, woodGrain } from './textures';
 
 const WALL_Z = -46;
 /** Where the sunlight casts shadows. The shelf has painted ones. */
-const LIT: Record<View, number> = { wheel: 0, shelf: 0, glaze: GLAZE_X, kiln: KILN_X };
+const LIT: Record<View, number> = { wheel: 0, shelf: 0, glaze: GLAZE_X, kiln: LOADING_X, opening: KILN_X };
 
 /** The room around the wheel, with soft light from a window on the left. */
 export function Studio() {

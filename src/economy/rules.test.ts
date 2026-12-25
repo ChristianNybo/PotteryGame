@@ -6,6 +6,7 @@ import { HEAT, judgeCoat, outlookOf } from '../glaze/layers';
 import { meltedColor } from '../glaze/catalog';
 import { newPiece } from '../state/gameStore';
 import { GLAZES, type Dip, type Piece } from '../types';
+import type { Kiln, Place } from '../types';
 import { passNight } from './night';
 import { priceOf } from './prices';
 
@@ -18,6 +19,9 @@ for (let i = 0; i < 40; i++) shape(uneven, heightOf(uneven), 0, 0.3);
 const piece = (changes: Partial<Piece> = {}): Piece => ({ ...newPiece(1, even), ...changes });
 const dip = (changes: Partial<Dip> = {}): Dip => ({ glaze: 'celadon', depth: 6, angle: 0, seconds: 3, ...changes });
 const glazed = (...dips: Dip[]) => piece({ stage: 'bisque', moisture: 0, dips });
+
+const kilnFor = (program: Kiln['program']): Kiln => ({ program, posts: [16] });
+const at = (x: number, level = 1): Place => ({ level, x, z: 0 });
 
 test('cracks need both fast drying and uneven walls', () => {
   expect(measure(even).evenness).toBe('even');
@@ -34,17 +38,17 @@ test('patience is slower', () => {
 });
 
 test('a night dries, cracks and fires', () => {
-  const dry = passNight([piece({ drying: 'warm' })], () => 0.99);
+  const dry = passNight([piece({ drying: 'warm' })], kilnFor('bisque'), () => 0.99);
   expect(dry.dried).toHaveLength(1);
-  const crack = passNight([piece({ clay: uneven, drying: 'warm' })], () => 0);
+  const crack = passNight([piece({ clay: uneven, drying: 'warm' })], kilnFor('bisque'), () => 0);
   expect(crack.shelf[0]!.damage).toMatchObject({ kind: 'crack' });
   // A cracked piece stays as it is.
-  expect(passNight(crack.shelf, () => 0).shelf).toEqual(crack.shelf);
+  expect(passNight(crack.shelf, kilnFor('bisque'), () => 0).shelf).toEqual(crack.shelf);
 });
 
 test('only damp clay bursts in the kiln', () => {
-  const fire = (moisture: number, luck: number) => passNight([piece({ moisture, isInKiln: true })], () => luck).firings[0]!.after;
-  expect(fire(0, 0)).toMatchObject({ stage: 'bisque', isInKiln: false });
+  const fire = (moisture: number, luck: number) => passNight([piece({ moisture, place: at(0) })], kilnFor('bisque'), () => luck).firings[0]!.after;
+  expect(fire(0, 0)).toMatchObject({ stage: 'bisque', place: null });
   expect(fire(0.5, 0.2)).toBeNull();
 });
 
@@ -71,7 +75,7 @@ test('the outlook says what will go wrong', () => {
 test('the kiln does what the outlook promised, in hot and cool places', () => {
   const [safe, bad] = [glazed(dip()), glazed(dip({ depth: heightOf(even) }))];
   for (const luck of [0, 0.5, 0.999]) {
-    const night = passNight([safe, bad].map((item) => ({ ...item, isInKiln: true })), () => luck);
+    const night = passNight([safe, bad].map((item, i) => ({ ...item, id: i, place: at(i * 16 - 8) })), kilnFor('glaze'), () => luck);
     expect(night.shelf.map(({ damage }) => damage?.kind ?? null)).toEqual([null, 'stuck']);
     expect(night.shelf[0]!.heat).toBeGreaterThanOrEqual(HEAT.low);
     expect(night.shelf[0]!.heat).toBeLessThanOrEqual(HEAT.high);
