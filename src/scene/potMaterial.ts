@@ -1,11 +1,12 @@
 import { CanvasTexture, Color, LinearFilter, MeshPhysicalMaterial, RepeatWrapping, SRGBColorSpace, Vector2, Vector4, type Texture } from 'three';
 import { heightOf, ringMiddles } from '../clay/clay';
 import { SOFT_ABOVE } from '../clay/drying';
+import { isHandBuilt, outerAt } from '../clay/sides';
 import { CATALOG, meltedColor } from '../glaze/catalog';
 import { coatOf, DULL_BELOW, layersOf, MAX_DIPS, SCORCH_RUN, WIPED } from '../glaze/layers';
 import { radiusAt, turnBetween } from '../glaze/strokes';
 import type { Clay, Dip, Piece, Stroke } from '../types';
-import { clayColor, clayRidges } from './textures';
+import { clayColor, clayDents, clayRidges } from './textures';
 
 const CLAY = { wet: '#a87a60', leather: '#b98d72', dry: '#d3bba5', bisque: '#dc9168', finished: '#b5805c' };
 
@@ -140,7 +141,7 @@ function drawStroke(context: CanvasRenderingContext2D, clay: Clay, { glaze, size
   context.fillStyle = CATALOG[glaze].fired;
   const dab = (angle: number, up: number) => {
     const x = (((angle / (Math.PI * 2) + 0.5) % 1) + 1) % 1 * width;
-    const across = (size / radiusAt(clay, up) / (Math.PI * 2)) * width;
+    const across = (size / radiusAt(clay, up, angle) / (Math.PI * 2)) * width;
     // Drawn on both sides of the seam at the back.
     for (const shift of [-width, 0, width]) {
       if (x + shift + across < 0 || x + shift - across > width) continue;
@@ -154,18 +155,18 @@ function drawStroke(context: CanvasRenderingContext2D, clay: Clay, { glaze, size
   for (let i = from + 2; i < points.length; i += 2) {
     const turn = turnBetween(angle, points[i]!);
     const rise = points[i + 1]! - up;
-    const steps = Math.ceil(Math.hypot(turn * radiusAt(clay, up), rise) / (size * 0.3));
+    const steps = Math.ceil(Math.hypot(turn * radiusAt(clay, up, angle), rise) / (size * 0.3));
     for (let step = 1; step <= steps; step++) dab(angle + (turn * step) / steps, up + (rise * step) / steps);
     [angle, up] = [points[i]!, points[i + 1]!];
   }
 }
 
-let textures: { color: ReturnType<typeof clayColor>; ridges: ReturnType<typeof clayRidges> } | undefined;
-const shared = () => (textures ??= { color: clayColor(), ridges: clayRidges() });
+let textures: { color: ReturnType<typeof clayColor>; ridges: ReturnType<typeof clayRidges>; dents: ReturnType<typeof clayDents> } | undefined;
+const shared = () => (textures ??= { color: clayColor(), ridges: clayRidges(), dents: clayDents() });
 
 /** Clay with glaze on it. Glaze is drawn from the dips, so the edge is sharp and nothing has to be stored as a picture. */
 export function createPotMaterial() {
-  const { color, ridges } = shared();
+  const { color, ridges, dents } = shared();
   const colors = () => Array.from({ length: MAX_DIPS }, () => new Color());
   const uniforms = {
     uDips: { value: Array.from({ length: MAX_DIPS }, () => new Vector4()) },
@@ -231,6 +232,7 @@ export function createPotMaterial() {
     /** `fire` goes from 0 before the kiln to 1 after it. `extra` is a dip that is still going on. */
     dress(piece: Piece, fire = piece.stage === 'finished' ? 1 : 0, extra?: Dip) {
       const { clay, dips, isFootWiped, heat, scorch, damage, id, strokes } = piece;
+      material.bumpMap = isHandBuilt(clay) ? dents : ridges;
       if (strokes !== drawn && (strokes.length > 0 || picture)) {
         const { context, texture } = openPicture();
         context.clearRect(0, 0, PAINT.width, PAINT.height);
@@ -260,7 +262,7 @@ export function createPotMaterial() {
       if (damage?.kind === 'kissed') {
         const { angle, height } = damage;
         const ring = ringMiddles(clay).findIndex((middle) => middle >= height);
-        const radius = clay.radius[Math.max(ring, 0)]!;
+        const radius = outerAt(clay, Math.max(ring, 0), angle);
         uniforms.uScar.value.set(Math.cos(angle) * radius, height, Math.sin(angle) * radius, 1.5);
       } else uniforms.uScar.value.set(0, 0, 0, 0);
       if (damage?.kind === 'crack') uniforms.uCrack.value.set(ringMiddles(clay)[damage.ring]!, 1);

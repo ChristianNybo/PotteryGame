@@ -2,7 +2,7 @@ export const CLAY_SIZES = ['small', 'medium', 'large'] as const;
 export type ClaySize = (typeof CLAY_SIZES)[number];
 
 /**
- * A round pot as a stack of rings, from the foot to the rim. All lengths are in centimetres.
+ * A pot as a stack of rings, from the foot to the rim. All lengths are in centimetres.
  * Each ring keeps its clay, so a ring that gets taller or wider always gets a thinner wall.
  */
 export interface Clay {
@@ -12,7 +12,20 @@ export interface Clay {
   volume: number[];
   /** Clay in the floor of the pot. */
   floor: number;
+  /** Only for hand-built pots, which are not round. The rings then hold the average of all sides. */
+  sides?: Sides;
 }
+
+/** What each side of a hand-built pot is like, level by level from the foot, compared to the average of its ring. */
+export interface Sides {
+  /** How far out it is. */
+  out: number[];
+  /** How much of the clay it has. */
+  share: number[];
+}
+
+export const TECHNIQUES = ['wheel', 'hand'] as const;
+export type Technique = (typeof TECHNIQUES)[number];
 
 export const DRYING_METHODS = ['covered', 'shelf', 'warm'] as const;
 export type DryingMethod = (typeof DRYING_METHODS)[number];
@@ -104,7 +117,8 @@ export const ITEMS = ['brush', 'turquoise', 'shelf', 'copper', 'smallKiln', 'big
 export type ItemId = (typeof ITEMS)[number];
 
 export type ShapeName = 'plate' | 'bowl' | 'cup' | 'pot' | 'vase' | 'bottle';
-export type Tool = 'shape' | 'smooth';
+/** The wheel uses the first two, and hand building all but the first. */
+export type Tool = 'shape' | 'smooth' | 'pinch' | 'out' | 'press';
 export type View = 'wheel' | 'shelf' | 'glaze' | 'kiln' | 'opening';
 /** Why a pot is close to collapsing. */
 export type Weakness = 'thin' | 'lean';

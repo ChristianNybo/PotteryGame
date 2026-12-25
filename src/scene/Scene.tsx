@@ -4,6 +4,7 @@ import { BrushStation } from './BrushStation';
 import { CameraRig } from './CameraRig';
 import { CAMERA_FOV } from './framing';
 import { GlazeStation } from './GlazeStation';
+import { HandBench } from './HandBench';
 import { KilnOpening } from './KilnOpening';
 import { LoadingKiln } from './LoadingKiln';
 import { Shelf } from './Shelf';
@@ -15,6 +16,7 @@ const isSmallOrTouch = window.matchMedia('(pointer: coarse), (max-width: 640px)'
 
 export function Scene() {
   const selectPiece = useGameStore((state) => state.selectPiece);
+  const isHand = useGameStore((state) => state.technique === 'hand');
   return (
     <div className="scene">
       <Canvas
@@ -26,7 +28,7 @@ export function Scene() {
         <color attach="background" args={['#d9c7ae']} />
         <CameraRig />
         <Studio />
-        <Wheel />
+        {isHand ? <HandBench /> : <Wheel />}
         <Shelf />
         <GlazeStation />
         <BrushStation />

@@ -1,5 +1,6 @@
 import type { Clay, ShapeName } from '../types';
 import { heightOf, thicknessAt } from './clay';
+import { isHandBuilt, wallsOf, widestOf } from './sides';
 
 export type Evenness = 'even' | 'fair' | 'uneven';
 
@@ -13,15 +14,23 @@ export interface Measures {
   spread: number;
 }
 
+/** Thickness of the wall ring by ring, in one direction for round pots and in many for the others. */
+function thicknessOf(clay: Clay): { thickness: number[]; columns: number } {
+  if (!isHandBuilt(clay)) return { thickness: clay.radius.map((_, i) => thicknessAt(clay, i)), columns: 1 };
+  const { outer, inner, columns } = wallsOf(clay);
+  return { thickness: Array.from(outer, (radius, i) => radius - inner[i]!), columns };
+}
+
 export function measure(clay: Clay): Measures {
   const height = heightOf(clay);
-  const thickness = clay.radius.map((_, i) => thicknessAt(clay, i));
-  const weighted = (value: (i: number) => number) => clay.height.reduce((total, h, i) => total + h * value(i), 0) / height;
-  const average = weighted((i) => thickness[i]!);
-  const spread = Math.sqrt(weighted((i) => (thickness[i]! - average) ** 2)) / average;
+  const { thickness, columns } = thicknessOf(clay);
+  const weighted = (value: (wall: number) => number) =>
+    thickness.reduce((total, wall, i) => total + clay.height[Math.floor(i / columns)]! * value(wall), 0) / (height * columns);
+  const average = weighted((wall) => wall);
+  const spread = Math.sqrt(weighted((wall) => (wall - average) ** 2)) / average;
   return {
     height,
-    width: 2 * Math.max(...clay.radius),
+    width: 2 * widestOf(clay),
     thinnest: Math.min(...thickness),
     average,
     spread,

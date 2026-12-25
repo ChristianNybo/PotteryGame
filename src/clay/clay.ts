@@ -23,11 +23,12 @@ export function createClay(size: ClaySize): Clay {
   return { radius: fill(outer), height: fill(height / RINGS), volume: fill(wall / RINGS), floor: total * FLOOR_SHARE };
 }
 
-export const copyClay = ({ radius, height, volume, floor }: Clay): Clay => ({
+export const copyClay = ({ radius, height, volume, floor, sides }: Clay): Clay => ({
   radius: [...radius],
   height: [...height],
   volume: [...volume],
   floor,
+  ...(sides && { sides: { out: [...sides.out], share: [...sides.share] } }),
 });
 
 export const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
@@ -56,7 +57,7 @@ export function ringMiddles({ height }: Clay): number[] {
 }
 
 /** Keeps every ring open in the middle and within reach. */
-function keepWithinLimits({ radius, height, volume, floor }: Clay) {
+export function keepWithinLimits({ radius, height, volume, floor }: Clay) {
   for (let i = 0; i < radius.length; i++) {
     const wall = volume[i]! / Math.PI;
     height[i] = Math.max(height[i]!, wall / (MAX_RADIUS ** 2 - MIN_INNER ** 2));

@@ -1,5 +1,6 @@
 import type { Clay, Weakness } from '../types';
 import { ringMiddles, thicknessAt } from './clay';
+import { isHandBuilt, wallsOf } from './sides';
 
 /** Walls get weak below the first thickness, and give way at the second. */
 const WEAK_WALL = 0.44;
@@ -18,27 +19,36 @@ export interface Strain {
   cause: Weakness;
 }
 
+/** Radius and thickness ring by ring, in one direction for round pots and in many for the others. */
+function sidesOf(clay: Clay): { radius: ArrayLike<number>; thickness: ArrayLike<number>; columns: number } {
+  if (!isHandBuilt(clay)) return { radius: clay.radius, thickness: clay.radius.map((_, i) => thicknessAt(clay, i)), columns: 1 };
+  const { outer, inner, columns } = wallsOf(clay);
+  return { radius: outer, thickness: outer.map((radius, i) => radius - inner[i]!), columns };
+}
+
 export const WOBBLE_FROM = 0.5;
 
 /** Finds the weakest place. Thin walls are weak, and so are leaning walls with much clay above them. */
 export function strainOf(clay: Clay): Strain {
-  const { radius, volume } = clay;
+  const { radius, thickness, columns } = sidesOf(clay);
   const middles = ringMiddles(clay);
-  const last = radius.length - 1;
+  const last = middles.length - 1;
   let worst: Strain = { amount: 0, ring: 0, cause: 'thin' };
   let above = 0;
   for (let i = last; i >= 0; i--) {
-    const thickness = thicknessAt(clay, i);
-    const thin = (WEAK_WALL - thickness) / (WEAK_WALL - THINNEST_WALL);
     const from = Math.max(i - LEAN_SPAN, 0);
     const to = Math.min(i + LEAN_SPAN, last);
-    const slope = (radius[to]! - radius[from]!) / (middles[to]! - middles[from]!);
-    // Leaning inwards is safer, because the ring supports itself like an arch.
-    const lean = Math.max(0, (slope > 0 ? slope : -slope * 0.5) - SAFE_LEAN);
-    const load = (above * (0.12 + lean)) / (2 * Math.PI * radius[i]! * thickness ** 2) / LOAD_LIMIT;
-    const amount = Math.max(thin, load, 0);
-    if (amount > worst.amount) worst = { amount, ring: i, cause: thin >= load || lean === 0 ? 'thin' : 'lean' };
-    above += volume[i]!;
+    for (let side = 0; side < columns; side++) {
+      const at = i * columns + side;
+      const thin = (WEAK_WALL - thickness[at]!) / (WEAK_WALL - THINNEST_WALL);
+      const slope = (radius[to * columns + side]! - radius[from * columns + side]!) / (middles[to]! - middles[from]!);
+      // Leaning inwards is safer, because the ring supports itself like an arch.
+      const lean = Math.max(0, (slope > 0 ? slope : -slope * 0.5) - SAFE_LEAN);
+      const load = (above * (0.12 + lean)) / (2 * Math.PI * radius[at]! * thickness[at]! ** 2) / LOAD_LIMIT;
+      const amount = Math.max(thin, load, 0);
+      if (amount > worst.amount) worst = { amount, ring: i, cause: thin >= load || lean === 0 ? 'thin' : 'lean' };
+    }
+    above += clay.volume[i]!;
   }
   return worst;
 }

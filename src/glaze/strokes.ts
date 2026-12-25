@@ -1,4 +1,5 @@
 import { heightOf, ringMiddles } from '../clay/clay';
+import { outerAt } from '../clay/sides';
 import type { Clay, Stroke } from '../types';
 
 /** Half the width of each brush, in centimetres. */
@@ -12,9 +13,10 @@ const LOWEST = 0.4;
 export const lowestFor = (size: number) => LOWEST + size;
 export const numbersIn = (strokes: Stroke[]) => strokes.reduce((total, { points }) => total + points.length, 0);
 
-export function radiusAt(clay: Clay, height: number): number {
+/** Radius on the outside at a height. Hand-built pots differ from side to side. */
+export function radiusAt(clay: Clay, height: number, angle = 0): number {
   const ring = ringMiddles(clay).findIndex((middle) => middle >= height);
-  return clay.radius[ring < 0 ? clay.radius.length - 1 : ring]!;
+  return outerAt(clay, ring < 0 ? clay.radius.length - 1 : ring, angle);
 }
 
 /** The short way around the pot from one direction to another. */

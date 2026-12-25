@@ -76,6 +76,7 @@ export function Hud() {
   }, [isNight]);
 
   const Controls = CONTROLS[view];
+  const technique = useGameStore((state) => state.technique);
   return (
     <div className="hud" data-view={view}>
       <div ref={top} className="hud-top">
@@ -88,7 +89,7 @@ export function Hud() {
         {view === 'shelf' && (
           <button type="button" onClick={() => setView('wheel')} className="pill">
             <BackIcon />
-            {strings.backToWheel}
+            {strings.backTo[technique]}
           </button>
         )}
         {view === 'kiln' && (

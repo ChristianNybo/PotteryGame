@@ -95,6 +95,14 @@ body {
     @apply pointer-events-auto flex w-full max-w-md gap-1.5 rounded-3xl bg-[#fffaf2]/92 p-1.5 shadow-lg;
   }
 
+  .toolbar.hand {
+    @apply grid grid-cols-4;
+  }
+
+  .toolbar.hand .primary {
+    @apply col-span-2;
+  }
+
   .tool {
     @apply flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-sm font-bold text-stone-700 aria-pressed:bg-[#ecd9c0] aria-pressed:text-stone-950;
   }
@@ -215,6 +223,14 @@ body {
   .toolbar {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .toolbar.hand {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .toolbar.hand button {
+    min-height: 2.75rem;
   }
 
   .chip,

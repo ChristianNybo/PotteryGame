@@ -1,5 +1,6 @@
 import { volumeOf } from '../clay/clay';
 import { measure, nameShape } from '../clay/measure';
+import { isHandBuilt } from '../clay/sides';
 import { DULL_BELOW, hottestSide, layersOf } from '../glaze/layers';
 import { paintedShare } from '../glaze/strokes';
 import { inKiln } from '../kiln/loading';
@@ -35,6 +36,7 @@ export type PriceReason =
   | 'unglazed'
   | 'even'
   | 'uneven'
+  | 'handbuilt'
   | 'light'
   | 'heavy'
   | 'colours'
@@ -69,6 +71,8 @@ export function priceOf(piece: Piece, market?: Market): Price {
 
   if (evenness === 'even') add('even', 0.2);
   if (evenness === 'uneven') add('uneven', -0.2);
+  // Customers like that no two are the same.
+  if (isHandBuilt(clay)) add('handbuilt', 0.25);
   if (average <= 0.7) add('light', 0.15);
   if (average > 1.1) add('heavy', -0.25);
   if (stage !== 'finished') {

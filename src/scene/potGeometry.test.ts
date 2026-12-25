@@ -1,12 +1,21 @@
 import { expect, test } from 'vitest';
 import { createClay, shape } from '../clay/clay';
+import { createHandClay, push } from '../clay/sides';
 import { CAMERA_FOV, frame, START_TILT, tilted } from './framing';
 import { createPotGeometry, createSectionGeometry, updatePotGeometry, updateSectionGeometry } from './potGeometry';
 
 const pot = createClay('medium');
 shape(pot, 4, 2, 1);
 
-test.each([false, true])('surfaces face outwards (cutaway: %s)', (isCutaway) => {
+const built = createHandClay('medium') as Parameters<typeof push>[0];
+push(built, { angle: 1, y: 3 }, 1, 1);
+push(built, { angle: 4, y: 3 }, -1, 0.7);
+
+test.each([
+  ['round', pot, false],
+  ['cut', pot, true],
+  ['hand-built', built, false],
+] as const)('surfaces face outwards (%s)', (_, pot, isCutaway) => {
   const geometry = createPotGeometry();
   updatePotGeometry(geometry, pot, isCutaway);
   const position = geometry.getAttribute('position');

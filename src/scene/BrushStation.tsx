@@ -66,7 +66,7 @@ function PaintedPot({ piece }: { piece: Piece }) {
       }
       const { points } = current;
       const [lastAngle, lastHeight] = [points.at(-2)!, points.at(-1)!];
-      if (Math.hypot(turnBetween(lastAngle, angle) * radiusAt(clay, height), height - lastHeight) < STEP) return;
+      if (Math.hypot(turnBetween(lastAngle, angle) * radiusAt(clay, height, angle), height - lastHeight) < STEP) return;
       points.push(angle, height);
       paint(clay, current, points.length - 4);
     };

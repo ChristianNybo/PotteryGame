@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { type PerspectiveCamera } from 'three';
 import { heightOf } from '../clay/clay';
 import { measure } from '../clay/measure';
+import { widestOf } from '../clay/sides';
 import { shelfSpace } from '../economy/shop';
 import { levelBottom, sizeOf } from '../kiln/loading';
 import { currentKiln, useGameStore } from '../state/gameStore';
@@ -43,7 +44,7 @@ function subjectOf(view: View, screenWidth: number, screenHeight: number): Subje
   }
   const pot = live.clay;
   const tall = Math.max(pot ? heightOf(pot) : 0, LEAST_HEIGHT);
-  const wide = Math.max(pot ? Math.max(...pot.radius) : 0, 7);
+  const wide = Math.max(pot ? widestOf(pot) : 0, 7);
   const { tilt } = live;
   // From above, the depth of the pot takes up room instead of its height.
   const height = tall * 1.15 * Math.cos(tilt) + wide * 2 * Math.sin(tilt) + 6;

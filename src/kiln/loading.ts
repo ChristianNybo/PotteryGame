@@ -1,5 +1,6 @@
 import { heightOf } from '../clay/clay';
-import type { Clay, Kiln, KilnId, Piece, Place, Program } from '../types';
+import { widestOf } from '../clay/sides';
+import type { Kiln, KilnId, Piece, Place, Program } from '../types';
 
 export interface KilnSize {
   /** The inside, in centimetres. The elements run around the wall. */
@@ -40,7 +41,7 @@ export const onLevel = (pieces: Piece[], kiln: Pick<Kiln, 'id'>, level: number) 
 
 /** The firing that a piece needs next. */
 export const programFor = ({ stage }: Piece): Program => (stage === 'raw' ? 'bisque' : 'glaze');
-export const widestRadius = (clay: Clay) => Math.max(...clay.radius);
+export const widestRadius = widestOf;
 export const levelCount = ({ posts }: Kiln) => posts.length + 1;
 /** Height of a level above the floor of the kiln. */
 export const levelBottom = ({ posts }: Kiln, level: number) =>

@@ -1,6 +1,7 @@
-import type { Clay, Tool, Weakness } from '../types';
+import type { Clay, Tool } from '../types';
 import { copyClay, heightOf, shape, smooth } from './clay';
-import { between, slumped, strainOf, type Strain } from './strength';
+import { createFolding, type Making } from './folding';
+import { strainOf } from './strength';
 
 /** A place on the upright plane through the middle of the wheel, in centimetres. */
 export interface Finger {
@@ -14,17 +15,10 @@ const FOLLOW_RATE = 14;
 const TOP_SPEED = 24;
 /** Touches this far past the rim or the foot still count, but less and less. */
 const EDGE = 2.5;
-/** Seconds that an overloaded wall can be worked on before it folds. */
-const PATIENCE = 0.6;
-const COLLAPSE_SECONDS = 0.9;
 
-export interface Throwing {
-  clay: Clay;
-  strain: Strain;
+export interface Throwing extends Making {
   /** Where the finger touches the clay, or null. `strength` is from 0 to 1. */
   contact: { y: number; strength: number } | null;
-  /** Set once the pot has folded. `progress` goes from 0 to 1. */
-  collapse: { cause: Weakness; progress: number } | null;
 }
 
 /** The pot while it is being shaped. Changes every frame, so it is kept outside the store. */
@@ -32,35 +26,20 @@ export function createThrowing(start: Clay, random: () => number) {
   const state: Throwing = { clay: copyClay(start), strain: strainOf(start), contact: null, collapse: null };
   let follow: Finger | null = null;
   let side = 1;
-  let overload = 0;
-  let fall: { from: Clay; to: Clay } | null = null;
-
-  const fold = (cause: Weakness) => {
-    fall = { from: state.clay, to: slumped(state.clay, random) };
-    state.collapse = { cause, progress: 0 };
-    state.contact = null;
-    follow = null;
-  };
-
-  const sink = (seconds: number) => {
-    const { collapse } = state;
-    if (!collapse || !fall || collapse.progress === 1) return;
-    collapse.progress = Math.min(collapse.progress + seconds / COLLAPSE_SECONDS, 1);
-    state.clay = between(fall.from, fall.to, 1 - (1 - collapse.progress) ** 3);
-  };
+  const folding = createFolding(state, random);
 
   return {
     state,
     /** Moves the clay for one frame. Returns true in the frame where the pot folds. */
     step(seconds: number, finger: Finger | null, tool: Tool): boolean {
       if (state.collapse) {
-        sink(seconds);
+        folding.sink(seconds);
         return false;
       }
       if (!finger) {
         follow = null;
         state.contact = null;
-        overload = 0;
+        folding.rest();
         return false;
       }
       if (!follow) {
@@ -91,10 +70,9 @@ export function createThrowing(start: Clay, random: () => number) {
         }
       }
 
-      state.strain = strainOf(state.clay);
-      overload = state.strain.amount > 1 ? overload + seconds * state.strain.amount : 0;
-      if (overload < PATIENCE) return false;
-      fold(state.strain.cause);
+      if (!folding.load(seconds)) return false;
+      state.contact = null;
+      follow = null;
       return true;
     },
   };

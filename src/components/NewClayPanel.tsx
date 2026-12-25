@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { LUMPS, volumeOf } from '../clay/clay';
 import { BAG } from '../economy/prices';
 import { strings } from '../i18n/en';
 import { sfx } from '../services/sfx';
 import { spendable, useGameStore } from '../state/gameStore';
-import { CLAY_SIZES } from '../types';
+import { CLAY_SIZES, TECHNIQUES } from '../types';
 import { ClayIcon } from './icons';
 import { Panel } from './Panel';
 
@@ -18,9 +19,17 @@ export function NewClayPanel({ onClose }: { onClose: () => void }) {
   const canPay = useGameStore((state) => spendable(state) >= BAG.price);
   // The clay on the wheel goes back in the bag first.
   const available = useGameStore((state) => state.clayStock + (state.clay ? volumeOf(state.clay) : 0));
+  const [technique, setTechnique] = useState(useGameStore.getState().technique);
   return (
     <Panel title={strings.newClay} closeLabel={strings.close} onClose={onClose}>
       {isShaped && <p className="px-1 text-stone-600">{strings.newClayNote}</p>}
+      <div className="flex gap-1.5 p-0.5">
+        {TECHNIQUES.map((way) => (
+          <button key={way} type="button" aria-pressed={technique === way} onClick={() => setTechnique(way)} className="choice !min-h-12">
+            {strings.techniques[way]}
+          </button>
+        ))}
+      </div>
       <div className="flex flex-col gap-2">
         {CLAY_SIZES.map((size) => (
           <button
@@ -28,7 +37,7 @@ export function NewClayPanel({ onClose }: { onClose: () => void }) {
             type="button"
             disabled={LUMPS[size] > available}
             onClick={() => {
-              startLump(size);
+              startLump(size, technique);
               sfx.slap();
               onClose();
             }}

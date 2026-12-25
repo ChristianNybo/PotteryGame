@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createClay, LUMPS, volumeOf } from '../clay/clay';
+import { createHandClay } from '../clay/sides';
 import { isSoft } from '../clay/drying';
 import { passNight, type Firing, type Night } from '../economy/night';
 import { fameOf, FIRST_DEMAND, nextDemand, rememberSale, venueFor, type Market } from '../economy/market';
@@ -7,7 +8,7 @@ import { BAG, FOUND_CLAY, kilnCost, priceOf, START_CLAY, START_MONEY } from '../
 import { glazesOf, SHOP, shelfSpace } from '../economy/shop';
 import { MAX_DIPS } from '../glaze/layers';
 import { addShelf, findPlace, fitPosts, inKiln, isLoaded, levelCount, onLevel, programFor, shortestPosts, slideTo, spareHeight } from '../kiln/loading';
-import { CLAY_SIZES, type Clay, type ClaySize, type Dip, type DryingMethod, type GlazeId, type ItemId, type Kiln, type KilnId, type Piece, type Program, type Stroke, type Tool, type View, type Weakness } from '../types';
+import { CLAY_SIZES, type Clay, type ClaySize, type Dip, type DryingMethod, type GlazeId, type ItemId, type Kiln, type KilnId, type Piece, type Program, type Stroke, type Technique, type Tool, type View, type Weakness } from '../types';
 
 export interface News extends Pick<Night, 'cracked' | 'dried'> {
   hasFoundClay: boolean;
@@ -26,6 +27,8 @@ export interface GameState extends Market {
   /** The pot on the wheel, as it was when the finger last let go. Null when there is no clay left. */
   clay: Clay | null;
   claySize: ClaySize;
+  /** How the clay on the table is being shaped, and how the next lump will be. */
+  technique: Technique;
   /** False for a fresh lump. */
   isShaped: boolean;
   shelf: Piece[];
@@ -62,7 +65,7 @@ export interface GameState extends Market {
   saveShape: (clay: Clay) => void;
   fold: (cause: Weakness) => void;
   /** Replaces what is on the wheel with a fresh lump. The old clay goes back in the bag. */
-  startLump: (size: ClaySize) => boolean;
+  startLump: (size: ClaySize, technique?: Technique) => boolean;
   /** Moves the pot to the shelf and starts a new lump. Returns false if that is not possible. */
   keepPot: () => boolean;
   selectPiece: (id: number | null) => void;
@@ -138,11 +141,16 @@ export const newPiece = (id: number, clay: Clay): Piece => ({
 
 export const emptyKiln = (id: KilnId): Kiln => ({ id, program: 'bisque', posts: [] });
 
+const FIRST_TOOL: Record<Technique, Tool> = { wheel: 'shape', hand: 'pinch' };
+export const newLump = (size: ClaySize, technique: Technique) => (technique === 'hand' ? createHandClay(size) : createClay(size));
+
 /** Puts a lump on the wheel, or a smaller one if there is too little clay. */
-function freshLump(size: ClaySize, stock: number) {
+function freshLump(size: ClaySize, stock: number, technique: Technique) {
   const affordable = CLAY_SIZES.slice(0, CLAY_SIZES.indexOf(size) + 1).findLast((smaller) => LUMPS[smaller] <= stock);
   return {
-    clay: affordable ? createClay(affordable) : null,
+    clay: affordable ? newLump(affordable, technique) : null,
+    technique,
+    tool: FIRST_TOOL[technique],
     claySize: affordable ?? size,
     clayStock: affordable ? stock - LUMPS[affordable] : stock,
     isShaped: false,
@@ -166,9 +174,8 @@ export const useGameStore = create<GameState>()((set, get) => {
   return {
     day: 1,
     money: START_MONEY,
-    ...freshLump('medium', START_CLAY),
+    ...freshLump('medium', START_CLAY, 'wheel'),
     shelf: [],
-    tool: 'shape',
     view: 'wheel',
     isCutaway: false,
     selectedPiece: null,
@@ -193,15 +200,15 @@ export const useGameStore = create<GameState>()((set, get) => {
     },
     saveShape: (clay) => set({ clay, isShaped: true }),
     fold: (collapse) => set({ collapse, warning: null }),
-    startLump: (size) => {
+    startLump: (size, technique = get().technique) => {
       if (LUMPS[size] > allClay()) return false;
-      set({ ...freshLump(size, allClay()), tool: 'shape' });
+      set(freshLump(size, allClay(), technique));
       return true;
     },
     keepPot: () => {
-      const { shelf, clay, claySize, clayStock, isShaped, collapse } = get();
+      const { shelf, clay, claySize, clayStock, isShaped, collapse, technique } = get();
       if (!clay || !isShaped || collapse || shelf.length >= shelfSpace(get().owned)) return false;
-      set({ ...freshLump(claySize, clayStock), shelf: [...shelf, newPiece(nextId(shelf), clay)], tool: 'shape' });
+      set({ ...freshLump(claySize, clayStock, technique), shelf: [...shelf, newPiece(nextId(shelf), clay)] });
       return true;
     },
     selectPiece: (selectedPiece) => set({ selectedPiece }),
@@ -209,9 +216,12 @@ export const useGameStore = create<GameState>()((set, get) => {
       const { shelf, clay, clayStock, isShaped, collapse } = get();
       const chosen = find(id);
       if (!chosen || !isSoft(chosen)) return;
+      const technique = chosen.clay.sides ? 'hand' : 'wheel';
       const swapped = clay && isShaped && !collapse ? newPiece(nextId(shelf), clay) : null;
       set({
         clay: chosen.clay,
+        technique,
+        tool: FIRST_TOOL[technique],
         clayStock: swapped ? clayStock : allClay(),
         isShaped: true,
         warning: null,
@@ -355,7 +365,7 @@ export const useGameStore = create<GameState>()((set, get) => {
       if (spendable(get()) < BAG.price) return false;
       set(({ money, clayStock }) => ({ money: money - BAG.price, clayStock: clayStock + BAG.clay }));
       const { clay, claySize, clayStock } = get();
-      if (!clay) set(freshLump(claySize, clayStock));
+      if (!clay) set(freshLump(claySize, clayStock, get().technique));
       return true;
     },
     buyItem: (item) => {
@@ -397,7 +407,7 @@ export const useGameStore = create<GameState>()((set, get) => {
         selectedPiece: null,
         level: 0,
       });
-      if (hasNothing) set(freshLump(claySize, allClay() + FOUND_CLAY));
+      if (hasNothing) set(freshLump(claySize, allClay() + FOUND_CLAY, get().technique));
     },
     nextFiring: () =>
       set(({ firings }) => ({ firings: firings.slice(1), ...(firings.length <= 1 && { view: 'shelf' }) })),

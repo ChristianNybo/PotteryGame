@@ -49,6 +49,25 @@ export const clayRidges = () =>
     }
   }, false);
 
+/** Shallow marks from fingertips, on pots that never were on a wheel. */
+export const clayDents = () =>
+  paint(512, 256, (context, width, height) => {
+    context.fillStyle = 'rgb(128 128 128)';
+    context.fillRect(0, 0, width, height);
+    for (let i = 0; i < 260; i++) {
+      const [x, y, size] = [Math.random() * width, Math.random() * height, 10 + Math.random() * 16];
+      const shade = Math.random() < 0.6 ? '60 60 60' : '200 200 200';
+      // Drawn on both sides of the seam.
+      for (const at of [x - width, x, x + width]) {
+        const gradient = context.createRadialGradient(at, y, 0, at, y, size);
+        gradient.addColorStop(0, `rgb(${shade} / 0.22)`);
+        gradient.addColorStop(1, `rgb(${shade} / 0)`);
+        context.fillStyle = gradient;
+        context.fillRect(at - size, y - size, size * 2, size * 2);
+      }
+    }
+  }, false);
+
 /** The top of the wheel, seen from above: pale plaster with rings and dried splashes of clay. */
 export const plateSurface = () =>
   paint(512, 512, (context, width, height) => {

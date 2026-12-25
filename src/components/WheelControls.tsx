@@ -5,13 +5,22 @@ import { THICKNESS_COLORS } from '../scene/potGeometry';
 import { sfx } from '../services/sfx';
 import { shelfSpace } from '../economy/shop';
 import { spendable, useGameStore } from '../state/gameStore';
-import type { Tool } from '../types';
-import { CutawayIcon, ShapeIcon, SmoothIcon } from './icons';
+import { useViewStore } from '../state/viewStore';
+import type { Technique, Tool } from '../types';
+import { CutawayIcon, OutIcon, PinchIcon, PressIcon, ShapeIcon, SmoothIcon, SpinIcon } from './icons';
 
-const TOOLS: [Tool, () => React.JSX.Element][] = [
-  ['shape', ShapeIcon],
-  ['smooth', SmoothIcon],
-];
+const TOOLS: Record<Technique, [Tool, () => React.JSX.Element][]> = {
+  wheel: [
+    ['shape', ShapeIcon],
+    ['smooth', SmoothIcon],
+  ],
+  hand: [
+    ['pinch', PinchIcon],
+    ['out', OutIcon],
+    ['press', PressIcon],
+    ['smooth', SmoothIcon],
+  ],
+};
 
 /** One line about the pot: what is wrong, what to do, or how big it is. */
 function Status() {
@@ -26,8 +35,9 @@ function Status() {
       </p>
     );
   }
-  if (tool === 'smooth') return <p className="chip">{strings.smoothHint}</p>;
-  if (!isShaped || !clay) return <p className="chip">{strings.hint}</p>;
+  const isHand = clay?.sides !== undefined;
+  if (tool === 'smooth' && !isHand) return <p className="chip">{strings.smoothHint}</p>;
+  if (!isShaped || !clay) return <p className="chip">{isHand ? strings.handHints[tool] : strings.hint}</p>;
   const { height, width, thinnest } = measure(clay);
   return (
     <p className="chip tabular-nums">
@@ -66,6 +76,9 @@ function NoClay() {
 
 export function WheelControls() {
   const hasClay = useGameStore((state) => state.clay !== null);
+  const technique = useGameStore((state) => state.technique);
+  const isSpinning = useViewStore((state) => state.isSpinning);
+  const isHand = technique === 'hand';
   const tool = useGameStore((state) => state.tool);
   const setTool = useGameStore((state) => state.setTool);
   const isCutaway = useGameStore((state) => state.isCutaway);
@@ -101,16 +114,22 @@ export function WheelControls() {
     <>
       {isCutaway && <Legend />}
       <Status />
-      <div className="toolbar">
-        {TOOLS.map(([id, Icon]) => (
+      <div className={`toolbar ${isHand ? 'hand' : ''}`}>
+        {TOOLS[technique].map(([id, Icon]) => (
           <button key={id} type="button" aria-pressed={tool === id} onClick={() => setTool(id)} className="tool">
             <Icon />
             {strings.tools[id]}
           </button>
         ))}
+        {isHand && (
+          <button type="button" aria-pressed={isSpinning} onClick={() => useViewStore.setState({ isSpinning: !isSpinning })} className="tool">
+            <SpinIcon />
+            {strings.spin}
+          </button>
+        )}
         <button type="button" aria-pressed={isCutaway} onClick={toggleCutaway} className="tool">
           <CutawayIcon />
-          {strings.cutaway}
+          {isHand ? strings.thickness : strings.cutaway}
         </button>
         <button
           type="button"

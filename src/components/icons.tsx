@@ -22,6 +22,31 @@ export const ShapeIcon = () => (
   </svg>
 );
 
+/** A finger and a thumb on each side of a wall. */
+export const PinchIcon = () => (
+  <svg {...props}>
+    <path d="M12 3v18M3 12h5M21 12h-5M6 9.500 8.500 12 6 14.500M18 9.500 15.500 12l2.500 2.500" />
+  </svg>
+);
+
+export const OutIcon = () => (
+  <svg {...props}>
+    <path d="M6 3c0 5 6 5 6 9s-6 4-6 9M15 12h6M18.500 9.500 21 12l-2.500 2.500" />
+  </svg>
+);
+
+export const PressIcon = () => (
+  <svg {...props}>
+    <path d="M12 3c0 5-6 5-6 9s6 4 6 9M21 12h-9M14.500 9.500 12 12l2.500 2.500" />
+  </svg>
+);
+
+export const SpinIcon = () => (
+  <svg {...props}>
+    <path d="M20 12a8 3.500 0 1 1-4-3M20 4v5h-5M4 17c3 4 13 4 16 0" />
+  </svg>
+);
+
 export const SmoothIcon = () => (
   <svg {...props}>
     <path d="M3 8c3-4 6 4 9 0s6 4 9 0M3 14h18M3 19h18" />

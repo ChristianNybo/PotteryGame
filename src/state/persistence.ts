@@ -1,12 +1,13 @@
-import { createClay, innerRadius, LUMPS, RINGS } from '../clay/clay';
+import { innerRadius, LUMPS, RINGS } from '../clay/clay';
+import { CELLS } from '../clay/sides';
 import { FIRST_DEMAND, VENUES, type Demand, type Sale } from '../economy/market';
 import { START_CLAY, START_MONEY } from '../economy/prices';
 import { shelfSpace } from '../economy/shop';
 import { MAX_DIPS } from '../glaze/layers';
 import { MOST_NUMBERS, numbersIn } from '../glaze/strokes';
 import { fitPosts, findPlace, KILNS, programFor, SHORTEST_POSTS, sizeOf, slideTo, spareHeight, type Loaded } from '../kiln/loading';
-import { CLAY_SIZES, DRYING_METHODS, GLAZES, ITEMS, KILN_IDS, type Clay, type ClaySize, type Damage, type Dip, type ItemId, type Kiln, type KilnId, type Piece, type Place, type Scorch, type ShapeName, type Stroke } from '../types';
-import { canFire, emptyKiln, newPiece, useGameStore } from './gameStore';
+import { CLAY_SIZES, DRYING_METHODS, GLAZES, ITEMS, KILN_IDS, TECHNIQUES, type Clay, type ClaySize, type Damage, type Dip, type ItemId, type Kiln, type KilnId, type Piece, type Place, type Scorch, type ShapeName, type Sides, type Stroke, type Technique } from '../types';
+import { canFire, emptyKiln, newLump, newPiece, useGameStore } from './gameStore';
 
 export const SAVE_KEY = 'pottery-game:save';
 /** Keeps the last save that could not be read, so it can still be rescued. */
@@ -24,6 +25,7 @@ export interface SaveState {
   /** False when there was no clay for a new lump. */
   hasLump: boolean;
   claySize: ClaySize;
+  technique: Technique;
   shelf: Piece[];
   kilns: Kiln[];
   kilnId: KilnId;
@@ -40,11 +42,22 @@ const isSize = (value: unknown): value is number => typeof value === 'number' &&
 const isRings = (value: unknown): value is number[] =>
   Array.isArray(value) && value.length === RINGS && value.every(isSize);
 
+const isSides = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.length === CELLS && value.every((number) => isWithin(number, 0.001, 30));
+
+/** Undefined for round pots, and null if it is damaged. */
+function parseSides(value: unknown): Sides | undefined | null {
+  if (value === undefined) return undefined;
+  return isRecord(value) && isSides(value.out) && isSides(value.share) ? { out: value.out, share: value.share } : null;
+}
+
 function parseClay(value: unknown): Clay | null {
   if (!isRecord(value)) return null;
   const { radius, height, volume, floor } = value;
   if (!isRings(radius) || !isRings(height) || !isRings(volume) || !isSize(floor)) return null;
-  const clay = { radius, height, volume, floor };
+  const sides = parseSides(value.sides);
+  if (sides === null) return null;
+  const clay: Clay = { radius, height, volume, floor, ...(sides && { sides }) };
   // Every ring must have room for its clay.
   return radius.every((_, i) => innerRadius(clay, i) > 0) ? clay : null;
 }
@@ -184,13 +197,15 @@ export function parseSave(text: string): SaveState | null {
     shelf = loaded.shelf;
     return loaded.kiln;
   });
+  const wheel = parseClay(data.wheel);
   const claySize = CLAY_SIZES.find((size) => size === data.claySize) ?? 'medium';
   return {
     schemaVersion: 4,
     day: isCount(data.day, 1) ? data.day : 1,
     money: isCount(data.money, 0) ? data.money : START_MONEY,
     clayStock: isWithin(data.clayStock, 0, 1e9) ? data.clayStock : START_CLAY - LUMPS[claySize],
-    wheel: parseClay(data.wheel),
+    wheel,
+    technique: wheel ? (wheel.sides ? 'hand' : 'wheel') : (TECHNIQUES.find((known) => known === data.technique) ?? 'wheel'),
     hasLump: data.hasLump !== false,
     claySize,
     shelf,
@@ -204,16 +219,17 @@ export function parseSave(text: string): SaveState | null {
   };
 }
 
-const rounded = (values: number[]) => values.map((value) => Math.round(value * 10000) / 10000);
-const compact = ({ radius, height, volume, floor }: Clay): Clay => ({
+const rounded = (values: number[], steps = 10000) => values.map((value) => Math.round(value * steps) / steps);
+const compact = ({ radius, height, volume, floor, sides }: Clay): Clay => ({
   radius: rounded(radius),
   height: rounded(height),
   volume: rounded(volume),
   floor,
+  ...(sides && { sides: { out: rounded(sides.out, 1000), share: rounded(sides.share, 1000) } }),
 });
 
 export function serializeGame(): string {
-  const { day, money, clayStock, clay, claySize, isShaped, collapse, shelf, kilns, kilnId, owned, reputation, venue, demand, sales } = useGameStore.getState();
+  const { day, money, clayStock, clay, claySize, technique, isShaped, collapse, shelf, kilns, kilnId, owned, reputation, venue, demand, sales } = useGameStore.getState();
   const save: SaveState = {
     schemaVersion: 4,
     day,
@@ -222,6 +238,7 @@ export function serializeGame(): string {
     wheel: clay && isShaped && !collapse ? compact(clay) : null,
     hasLump: clay !== null,
     claySize,
+    technique,
     shelf: shelf.map((piece) => ({ ...piece, clay: compact(piece.clay) })),
     kilns,
     kilnId,
@@ -238,7 +255,8 @@ export function serializeGame(): string {
 export function applySave({ schemaVersion: _version, wheel, hasLump, ...game }: SaveState) {
   useGameStore.setState({
     ...game,
-    clay: wheel ?? (hasLump ? createClay(game.claySize) : null),
+    clay: wheel ?? (hasLump ? newLump(game.claySize, game.technique) : null),
+    tool: game.technique === 'hand' ? 'pinch' : 'shape',
     isShaped: wheel !== null,
     collapse: null,
     warning: null,
@@ -292,7 +310,7 @@ export function startPersistence() {
     timer = undefined;
     saveGame(storage);
   };
-  const saved = ['clay', 'claySize', 'collapse', 'shelf', 'day', 'money', 'clayStock', 'kilns', 'owned', 'demand', 'venue'] as const;
+  const saved = ['clay', 'claySize', 'technique', 'collapse', 'shelf', 'day', 'money', 'clayStock', 'kilns', 'owned', 'demand', 'venue'] as const;
   useGameStore.subscribe((now, before) => {
     if (saved.every((key) => now[key] === before[key])) return;
     window.clearTimeout(timer);

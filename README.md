@@ -6,7 +6,7 @@ A cosy 3D pottery studio in the browser. Shape clay by hand, on the wheel or in 
 
 **Core loop:** shape → dry → bisque fire → glaze → glaze fire → sell → buy equipment.
 
-**Status:** [Milestones 1 and 2](#roadmap) are built, and most of Milestone 3: the shop, own kilns, brushing, demand and reputation. Hand building is what is left of it.
+**Status:** [Milestones 1 to 3](#roadmap) are built. Hand building starts with pinching, and coils and slabs may follow. Slip casting is next.
 
 ## Getting Started
 
@@ -95,7 +95,9 @@ All three methods make the same kind of object, a `Piece`. Drying, firing, glazi
 - Later: trimming the foot once the clay is leather-hard, and adding handles and spouts.
 
 ### Hand building
-- Pinching, coils and slabs. It needs hardly any equipment.
+- **Pinching** starts from a ball that is already opened. Hold a finger on the wall to pinch it thinner and higher, push that side out or press it in, and smooth it afterwards. The pot stands on a board that can be turned, by hand or by itself.
+- The *Thickness* view colours the whole pot, since every side can be different.
+- It needs no equipment. Later: coils and slabs.
 - Allows shapes that are not round. Pieces are slightly irregular, which some customers pay extra for.
 - Uneven walls are common, so these pieces need slower drying.
 
@@ -225,6 +227,8 @@ export interface Clay {
   volume: number[];
   /** Clay in the floor of the pot. */
   floor: number;
+  /** Only for hand-built pots: how far out each side is, and its share of the clay, on a grid of 14 × 32 places. */
+  sides?: { out: number[]; share: number[] };
 }
 
 /** One dip, with the pot held upside down. The depth is measured from the rim. */

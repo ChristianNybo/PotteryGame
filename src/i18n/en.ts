@@ -5,7 +5,7 @@ import type { Coat, Outlook } from '../glaze/layers';
 import type { KilnWarning, Mood } from '../kiln/heat';
 import type { Refusal } from '../state/gameStore';
 import type { VenueId } from '../economy/market';
-import type { ClaySize, DryingMethod, GlazeId, ItemId, KilnId, Program, ShapeName, Tool, Weakness } from '../types';
+import type { ClaySize, DryingMethod, GlazeId, ItemId, KilnId, Program, ShapeName, Technique, Tool, Weakness } from '../types';
 
 const cm = (value: number, digits = 1) => `${value.toFixed(digits)} cm`;
 const mm = (value: number) => `${Math.round(value * 10)} mm`;
@@ -14,7 +14,15 @@ const nights = (count: number) => (count === 1 ? '1 night' : `${count} nights`);
 /** One cubic centimetre of clay weighs about two grams. */
 const kilos = (volume: number) => `${((volume * 2) / 1000).toFixed(1)} kg`;
 
-const tools: Record<Tool, string> = { shape: 'Shape', smooth: 'Smooth' };
+const tools: Record<Tool, string> = { shape: 'Shape', smooth: 'Smooth', pinch: 'Pinch', out: 'Push out', press: 'Press in' };
+const techniques: Record<Technique, string> = { wheel: 'On the wheel', hand: 'By hand' };
+const handHints: Record<Tool, string> = {
+  shape: '',
+  pinch: 'Hold a finger on the wall to pinch it thinner and higher. Drag beside the pot to turn it.',
+  out: 'Hold a finger on the wall to push that side out.',
+  press: 'Hold a finger on the wall to press that side in.',
+  smooth: 'Rub the wall to even out dents and thickness.',
+};
 const sizes: Record<ClaySize, { name: string; about: string }> = {
   small: { name: 'Small', about: 'Cups and small bowls' },
   medium: { name: 'Medium', about: 'Bowls and vases' },
@@ -25,7 +33,7 @@ const warnings: Record<Weakness, string> = {
   lean: 'The wall is leaning too far',
 };
 const collapses: Record<Weakness, string> = {
-  thin: 'The wall got too thin to stand. Press it down or narrow it a little when it starts to wobble.',
+  thin: 'The wall got too thin to stand. Leave thin places alone, or smooth them, when the warning shows.',
   lean: 'The wall leaned out too far with heavy clay above it. Thin the top first, or widen it more gently.',
 };
 const evenness: Record<Evenness, string> = { even: 'Even walls', fair: 'Fairly even walls', uneven: 'Uneven walls' };
@@ -64,6 +72,7 @@ const reasons: Record<PriceReason, string> = {
   unglazed: 'No glaze',
   even: 'Even walls',
   uneven: 'Uneven walls',
+  handbuilt: 'Built by hand',
   light: 'Light',
   heavy: 'Heavy',
   colours: 'Several colours',
@@ -123,7 +132,7 @@ export const strings = {
   shelfFull: 'Shelf full',
   newClay: 'New clay',
   clay: 'Clay',
-  newClayNote: 'This replaces the pot on the wheel. Its clay goes back in the bag.',
+  newClayNote: 'This replaces the pot you are working on. Its clay goes back in the bag.',
   sizes,
   weight: kilos,
   clayLeft: (volume: number) => `${kilos(volume)} left in the bag`,
@@ -142,7 +151,7 @@ export const strings = {
   day: (day: number) => `Day ${day}`,
   coins,
   shelf: (count: number, space: number) => `Shelf ${count}/${space}`,
-  backToWheel: 'Wheel',
+  backTo: { wheel: 'Wheel', hand: 'Table' } satisfies Record<Technique, string>,
   endDay: 'End day',
   backToShelf: 'Shelf',
   kilnNames,
@@ -229,6 +238,9 @@ export const strings = {
   done: 'Done',
   mostDips: 'It cannot hold more glaze. Wash it off to start over.',
   reasons,
+  techniques,
+  handHints,
+  thickness: 'Thickness',
   sell: (price: number) => `Sell for ${coins(price)}`,
   reshape: 'Reshape',
   recycle: 'Recycle',

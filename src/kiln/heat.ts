@@ -1,4 +1,5 @@
 import { heightOf } from '../clay/clay';
+import { outerAt } from '../clay/sides';
 import { clearance, DULL_BELOW, hottestSide, layersOf } from '../glaze/layers';
 import type { Clay, Kiln, Piece, Scorch } from '../types';
 import { levelBottom, onLevel, SAFE_GAP, SAFE_WALL, sizeOf, wallGap, widestRadius, type Loaded } from './loading';
@@ -37,12 +38,13 @@ export function scorchAt({ clay, place }: Loaded): Scorch | null {
   return amount > 0.05 ? { angle: Math.atan2(place.z, place.x), amount } : null;
 }
 
-/** Radius of the pot at every whole step of height, from the foot to the rim. */
+/** Radius of the pot towards one side at every whole step of height, from the foot to the rim. */
 const STEP = 0.5;
-function outline(clay: Clay): number[] {
+function outline(clay: Clay, angle: number): number[] {
   const radii: number[] = [];
   let top = 0;
-  clay.radius.forEach((radius, i) => {
+  clay.radius.forEach((_, i) => {
+    const radius = outerAt(clay, i, angle);
     top += clay.height[i]!;
     while (radii.length * STEP < top) radii.push(radius);
   });
@@ -66,7 +68,8 @@ export function kissesOf(pieces: Piece[], piece: Loaded): Kiss[] {
     if (other.id === piece.id) return [];
     const apart = Math.hypot(other.place.x - piece.place.x, other.place.z - piece.place.z);
     if (apart - widestRadius(other.clay) - widestRadius(piece.clay) >= SAFE_GAP) return [];
-    const [own, others] = [outline(piece.clay), outline(other.clay)];
+    const towards = Math.atan2(other.place.z - piece.place.z, other.place.x - piece.place.x);
+    const [own, others] = [outline(piece.clay, towards), outline(other.clay, towards + Math.PI)];
     const glazedFrom = Math.min(lowestGlaze(piece), lowestGlaze(other));
     let closest = SAFE_GAP;
     let height: number | null = null;
