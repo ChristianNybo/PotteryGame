@@ -1,0 +1,47 @@
+import type { Insets } from '../state/viewStore';
+
+export const CAMERA_FOV = 28;
+
+export interface Subject {
+  /** Middle of what should be seen, in centimetres. */
+  x: number;
+  y: number;
+  z: number;
+  width: number;
+  height: number;
+  /** Angle that the camera looks down, in radians. */
+  tilt: number;
+}
+
+export interface Shot {
+  distance: number;
+  /** Pixels to move the picture right and down, so the subject is centred between the buttons. */
+  shiftX: number;
+  shiftY: number;
+}
+
+/** Finds the camera distance that fits the subject in the part of the screen that is free of buttons. */
+export function frame(subject: Pick<Subject, 'width' | 'height'>, width: number, height: number, insets: Insets): Shot {
+  const { top, bottom, left, right } = insets;
+  const freeHeight = Math.max(height - top - bottom, height * 0.3);
+  const freeWidth = Math.max(width - left - right, width * 0.3);
+  const tangent = Math.tan((CAMERA_FOV * Math.PI) / 360);
+  const forHeight = subject.height / 2 / (tangent * (freeHeight / height));
+  const forWidth = subject.width / 2 / (tangent * (freeWidth / height));
+  return { distance: Math.max(forHeight, forWidth), shiftX: (left - right) / 2, shiftY: (top - bottom) / 2 };
+}
+
+export const SLOT = { width: 21, height: 23 };
+export const SHELF_X = -110;
+const BOARD = 2;
+
+/** Upright screens get a tall shelf, and wide screens a wide one. */
+export function shelfLayout(width: number, height: number, space: number) {
+  const columns = width < height ? 3 : 6;
+  const rows = Math.ceil(space / columns);
+  const place = (index: number) => ({
+    x: SHELF_X + ((index % columns) - (columns - 1) / 2) * SLOT.width,
+    y: (rows - 1 - Math.floor(index / columns)) * SLOT.height,
+  });
+  return { columns, rows, width: columns * SLOT.width, height: rows * SLOT.height, board: BOARD, place };
+}

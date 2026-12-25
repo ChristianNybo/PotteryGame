@@ -1,0 +1,199 @@
+@import 'tailwindcss';
+
+html,
+body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #d9c7ae;
+}
+
+.app-shell {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+  height: 100dvh;
+  overflow: hidden;
+  font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif;
+  color: #2b211a;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+/* The buttons never block the clay, except where they are themselves. */
+.hud {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.hud button {
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.hud button:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+.hud-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: max(0.625rem, env(safe-area-inset-top)) max(0.625rem, env(safe-area-inset-right)) 0.5rem
+    max(0.625rem, env(safe-area-inset-left));
+}
+
+.hud-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem max(0.625rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
+    max(0.625rem, env(safe-area-inset-left));
+}
+
+@layer components {
+  .pill {
+    @apply flex min-h-12 items-center gap-2 rounded-full bg-[#fffaf2]/92 px-4 font-bold shadow-md active:scale-95;
+  }
+
+  .chip {
+    @apply rounded-2xl bg-[#fffaf2]/88 px-4 py-2 text-center shadow-sm;
+  }
+
+  .card {
+    @apply pointer-events-auto flex w-full max-w-md flex-col gap-3 rounded-3xl bg-[#fffaf2] p-4 shadow-lg;
+  }
+
+  .toolbar {
+    @apply pointer-events-auto flex w-full max-w-md gap-1.5 rounded-3xl bg-[#fffaf2]/92 p-1.5 shadow-lg;
+  }
+
+  .tool {
+    @apply flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-sm font-bold text-stone-700 aria-pressed:bg-[#ecd9c0] aria-pressed:text-stone-950;
+  }
+
+  .primary {
+    @apply min-h-14 flex-1 rounded-2xl bg-[#9a4a26] px-3 font-bold text-white active:scale-95 disabled:bg-stone-300 disabled:text-stone-600;
+  }
+
+  .secondary {
+    @apply min-h-14 flex-1 rounded-2xl bg-stone-200 px-3 font-bold text-stone-800 active:scale-95;
+  }
+
+  .danger {
+    @apply min-h-14 flex-1 rounded-2xl bg-red-800 px-3 font-bold text-white active:scale-95;
+  }
+}
+
+.sheet {
+  pointer-events: auto;
+  width: min(100% - 1rem, 26rem);
+  margin: auto;
+  padding: 0.75rem;
+  touch-action: manipulation;
+  border-radius: 1.75rem;
+  background: #fffaf2;
+  color: #2b211a;
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.25);
+}
+
+.sheet::backdrop {
+  background: rgb(50 32 20 / 0.45);
+}
+
+/* Sized to the visible screen, clear of the notch, browser bars and home bar. */
+.panel {
+  top: calc(env(safe-area-inset-top) + 1.5rem);
+  bottom: auto;
+  max-height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 3rem);
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 3rem);
+  margin-block: 0;
+  overflow: hidden;
+}
+
+.panel[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.panel-content {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+/* On a phone held sideways the buttons stand on each side of the pot. Hud.tsx uses the same condition. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .hud {
+    flex-direction: row;
+  }
+
+  .hud-top {
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: flex-start;
+  }
+
+  .hud-bottom {
+    width: calc(12.5rem + env(safe-area-inset-right));
+    justify-content: flex-end;
+    padding-top: max(0.625rem, env(safe-area-inset-top));
+  }
+
+  .toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chip,
+  .card {
+    font-size: 0.875rem;
+  }
+
+  .chip {
+    max-width: 100%;
+    padding-inline: 0.625rem;
+  }
+
+  .chip.flex {
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .card {
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+
+  .card > .flex {
+    flex-direction: column;
+  }
+
+  .card button {
+    min-height: 3rem;
+  }
+}

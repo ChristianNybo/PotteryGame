@@ -1,0 +1,30 @@
+import { Canvas } from '@react-three/fiber';
+import { useGameStore } from '../state/gameStore';
+import { CameraRig } from './CameraRig';
+import { CAMERA_FOV } from './framing';
+import { Shelf } from './Shelf';
+import { Studio } from './Studio';
+import { Wheel } from './Wheel';
+
+/** Phones get a lower pixel ratio to save battery and stay cool. */
+const isSmallOrTouch = window.matchMedia('(pointer: coarse), (max-width: 640px)').matches;
+
+export function Scene() {
+  const selectPiece = useGameStore((state) => state.selectPiece);
+  return (
+    <div className="scene">
+      <Canvas
+        shadows="percentage"
+        dpr={[1, isSmallOrTouch ? 1.75 : 2]}
+        camera={{ fov: CAMERA_FOV, near: 5, far: 1500 }}
+        onPointerMissed={() => selectPiece(null)}
+      >
+        <color attach="background" args={['#d9c7ae']} />
+        <CameraRig />
+        <Studio />
+        <Wheel />
+        <Shelf />
+      </Canvas>
+    </div>
+  );
+}

@@ -6,7 +6,38 @@ A cosy 3D pottery studio in the browser. Shape clay by hand, on the wheel or in 
 
 **Core loop:** shape → dry → bisque fire → glaze → glaze fire → sell → buy equipment.
 
-**Status:** Design only. Nothing is built yet, and [Milestone 1](#roadmap) comes first.
+**Status:** [Milestone 1](#roadmap), the wheel, is built and needs to be played on real phones before Milestone 2 starts.
+
+## Getting Started
+
+Requires Node.js 22 or newer.
+
+```bash
+npm install
+npm run dev           # play on this computer
+npm run dev:phone     # also reachable from a phone on the same Wi-Fi: open the "Network" address it prints
+npm test              # unit tests
+npm run build         # type-check and production build
+npm run build:single  # the whole game as one file: dist-single/index.html
+```
+
+Every push to `main` is tested and deployed to GitHub Pages. This needs *Settings → Pages → Source: GitHub Actions* to be chosen once.
+
+### Manual test checklist
+
+**Wheel (phone upright, then sideways)**
+- [ ] Dragging up pulls the wall higher, and dragging sideways widens or narrows it. Both work beside the pot too, so the finger does not hide the clay.
+- [ ] Shaping feels smooth, and the camera stands still while the clay is touched.
+- [ ] Dragging down makes the wall lower and thicker, which rescues a pot that has started to wobble.
+- [ ] *Smooth* evens out bumps and thickness.
+- [ ] A thin wall turns red and wobbles well before the pot collapses, and the message explains why it did.
+- [ ] *Cutaway* shows thin places in orange and thick ones in blue, also while shaping.
+- [ ] No button is cut off by the notch, address bar or home bar.
+
+**Shelf**
+- [ ] *Keep* moves the pot to the shelf and puts a new lump of the same size on the wheel.
+- [ ] Tapping a pot shows its size. *Reshape* swaps it with the pot on the wheel, and *Recycle* asks first.
+- [ ] Closing and reopening the game brings back the shelf and the pot on the wheel.
 
 ## Agreed Decisions
 
@@ -143,11 +174,16 @@ export type Method = 'wheel' | 'hand' | 'cast';
 export type Stage = 'wet' | 'leather-hard' | 'bone-dry' | 'bisque' | 'glazed' | 'finished';
 export type DryingMethod = 'covered' | 'shelf' | 'warm';
 
-/** The wall at evenly spaced heights, from the foot to the rim. */
-export interface Profile {
-  height: number;
-  outerRadius: number[];
-  thickness: number[];
+/**
+ * A stack of rings, from the foot to the rim. Each ring keeps its clay, so a ring that gets taller or
+ * wider gets a thinner wall. The thickness follows from the other three.
+ */
+export interface Clay {
+  radius: number[];
+  height: number[];
+  volume: number[];
+  /** Clay in the floor of the pot. */
+  floor: number;
 }
 
 export type GlazeLayer =
@@ -159,7 +195,7 @@ export interface Piece {
   id: number;
   method: Method;
   stage: Stage;
-  profile: Profile;
+  clay: Clay;
   /** Deviations from round, for hand-built pieces. */
   irregularity?: number[];
   glazes: GlazeLayer[];

@@ -1,0 +1,54 @@
+const props = {
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2.2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  'aria-hidden': true,
+  className: 'size-6 shrink-0',
+} as const;
+
+export const CloseIcon = () => (
+  <svg {...props} strokeWidth={2.8}>
+    <path d="m6 6 12 12M18 6 6 18" />
+  </svg>
+);
+
+/** A finger on the wall of a pot. */
+export const ShapeIcon = () => (
+  <svg {...props}>
+    <path d="M4 4c3 4 3 12 1 16h8c-2-4-2-12 1-16M20 9v8M17.500 11.500 20 9l2.500 2.500" />
+  </svg>
+);
+
+export const SmoothIcon = () => (
+  <svg {...props}>
+    <path d="M3 8c3-4 6 4 9 0s6 4 9 0M3 14h18M3 19h18" />
+  </svg>
+);
+
+/** A pot cut in half. */
+export const CutawayIcon = () => (
+  <svg {...props}>
+    <path d="M12 3v18M12 5H7c1 4-2 5-2 9s2 6 4 6h3M15 5h2c-1 4 2 5 2 9s-2 6-4 6" strokeDasharray="none" />
+  </svg>
+);
+
+export const ShelfIcon = () => (
+  <svg {...props}>
+    <path d="M3 11h18M3 20h18M6 11V6h4v5M14 11V4h4v7M7 20v-4h5v4" />
+  </svg>
+);
+
+export const ClayIcon = () => (
+  <svg {...props}>
+    <path d="M4 18c0-6 3-11 8-11s8 5 8 11zM2 18h20M9 11c1-1 2-1.500 3-1.500" />
+  </svg>
+);
+
+export const BackIcon = () => (
+  <svg {...props}>
+    <path d="M10 5 3 12l7 7M3 12h18" />
+  </svg>
+);
