@@ -1,1 +1,207 @@
-# PotteryGame
+# Pottery Game
+
+> *Working title.*
+
+A cosy 3D pottery studio in the browser. Shape clay by hand, on the wheel or in moulds, dry it, fire it, glaze it and sell it. The money buys better tools, kilns and in the end helpers, so that a one-person studio grows into a small pottery business.
+
+**Core loop:** shape → dry → bisque fire → glaze → glaze fire → sell → buy equipment.
+
+**Status:** Design only. Nothing is built yet, and [Milestone 1](#roadmap) comes first.
+
+## Agreed Decisions
+
+| Topic | Decision |
+| --- | --- |
+| **Focus** | Craft first. Management takes over gradually as the studio grows. |
+| **Time** | In-game days. Nothing ever waits on a real clock, and nothing happens while the game is closed. |
+| **Failure** | Pieces can crack, collapse or be spoiled in the kiln. There is always a visible cause that could have been avoided. |
+| **Platform** | Phone first, in portrait and landscape. PC with a mouse is supported too. |
+| **Look** | A simple, cosy studio with fairly realistic clay and glazes, since the glazes are the reward. |
+| **Language** | English only. |
+| **Audience** | Not aimed at children, so there is no speech, parent menu or simplified text. |
+| **Data** | Everything is saved on the device. No accounts, server or tracking. |
+
+## Shaping
+
+All three methods make the same kind of object, a `Piece`. Drying, firing, glazing and selling therefore work the same way for all of them.
+
+### Wheel
+- The clay spins, and one finger shapes it. Dragging up pulls the wall higher, and dragging sideways widens or narrows it around the finger.
+- **The amount of clay is constant.** A taller or wider pot gets thinner walls, so a bigger pot needs more clay.
+- Walls that are too thin or lean out too far start to wobble. The wobble is the warning, and carrying on makes the pot collapse. Collapsed clay can be used again.
+- A **cutaway view** shows the thickness of the wall, with uneven places highlighted.
+- Later: trimming the foot once the clay is leather-hard, and adding handles and spouts.
+
+### Hand building
+- Pinching, coils and slabs. It needs hardly any equipment.
+- Allows shapes that are not round. Pieces are slightly irregular, which some customers pay extra for.
+- Uneven walls are common, so these pieces need slower drying.
+
+### Slip casting
+- Pour liquid clay into a mould, wait, pour out the rest and open the mould. A longer wait gives a thicker wall. The wait is a short interaction, not a real timer.
+- **Moulds are made from the player's own pieces.** Throw a good pot, make a mould of it, and cast copies.
+- Walls are even, so castings dry safely. Copies sell for less than originals.
+- A mould wears out after a number of castings.
+
+## Drying
+
+Clay goes from **wet** to **leather-hard** to **bone dry**. Trimming and handles need leather-hard clay, and firing needs bone-dry clay.
+
+The player chooses how each piece dries:
+
+| Method | Speed | Risk |
+| --- | --- | --- |
+| Covered with plastic | Slow | Very low |
+| Open shelf | Medium | Low for even walls, noticeable for uneven ones |
+| Warm spot by the kiln | Fast | High, unless the walls are thin and even |
+
+**Cracks come from drying speed and uneven thickness together.** Thin parts dry and shrink before thick ones, and the difference pulls the clay apart. An even pot can be dried fairly quickly, while an uneven one needs patience. The crack appears where the thickness changes most.
+
+The risk is shown before the day ends, as *safe*, *risky* or *likely to crack*, and the cutaway view shows why. A cracked piece that has not been fired can be recycled into clay.
+
+## Firing
+
+- **Bisque firing** hardens the dry clay so that it can be glazed. **Glaze firing** melts the glaze.
+- A kiln fires overnight, costs money per firing and has limited room. Filling it well is part of the game.
+- Opening the kiln the next morning is the big moment of the day. Glazes look dull and chalky before firing, and get their real colour in the fire.
+
+| Problem | Cause | How to avoid it |
+| --- | --- | --- |
+| Piece bursts | Fired before it was bone dry | Wait another day |
+| Piece sticks to the shelf | Too much glaze near the foot | Shorter dip, or wipe the foot |
+| Glaze runs | Thick glaze, or a runny one | Thinner layer |
+| Pale, patchy glaze | Layer too thin | Longer dip, or another coat |
+
+A glaze that runs without reaching the shelf can look beautiful. Happy accidents should be possible.
+
+## Glazing
+
+- **Dipping:** choose the depth, angle and time. Quick and even. A second dip that overlaps the first gives a third colour.
+- **Brushing:** paint directly on the turning piece. Slow and detailed, for patterns and higher prices.
+- Both can be combined, such as a dipped base with a brushed band.
+- Test tiles show how a glaze or a combination looks after firing.
+
+## Days
+
+A day has no clock and no energy meter. The player works at their own pace and then presses **End day**. During the night clay dries, kilns fire and orders arrive.
+
+What limits a day is **clay, shelf space and kiln room**. These are also the things that equipment improves.
+
+## Economy
+
+- **Price** depends on size, evenness, shape, glaze, method and current demand. The sale shows what raised or lowered it, so the player learns from it.
+- **Selling the same design again and again** lowers its price for a while. New designs keep the business healthy.
+- **Reputation** grows with good pieces and opens better places to sell: market stall → shop → online orders → gallery.
+- **Orders** ask for something specific, such as four similar blue mugs in six days.
+- **No dead ends.** Unfired clay can always be recycled for free, and there is always a cheap way to get a few pieces fired.
+
+### Growth
+
+| Stage | Equipment | How it plays |
+| --- | --- | --- |
+| **1. Kitchen table** | Second-hand wheel, one shelf, pays per piece at a shared kiln | Every piece is made by hand |
+| **2. Own studio** | Small kiln, more shelves, brushes, more glazes, hand-building tools | Planning kiln loads |
+| **3. Small production** | Moulds, casting bench, larger kiln, drying cabinet | Designing pieces and casting copies |
+| **4. Pottery business** | Helpers, glazing line, several kilns, better places to sell | Setting up the work, and making originals |
+
+### Automation
+
+The principle is that **the player designs and the studio reproduces**.
+
+- Helpers and machines take over jobs the player already knows: casting, dipping, moving pieces to dry, loading kilns and selling.
+- Work is set up as a recipe: *this mould, this drying, this glaze, this many a day*.
+- Helpers are paid daily and are reliable, but never make outstanding pieces.
+- Originals made by the player stay the most valuable, so the craft matters until the end.
+
+## Technical Stack
+
+The same as [LearningApp](https://github.com/ChristianNybo/LearningApp): React, TypeScript, Three.js through `@react-three/fiber` and `@react-three/drei`, Zustand, Tailwind CSS, Vite and Vitest. It can be installed and played offline, and is deployed to GitHub Pages.
+
+### Architecture
+
+```text
+src/
+├── scene/       # 3D studio: wheel, shelves, kiln, camera, pot meshes, touch input
+├── components/  # Buttons, panels and shop on top of the 3D view
+├── clay/        # Shape of a piece: pulling, volume, thickness, collapse, drying
+├── glaze/       # Glaze catalogue, layers, how they look before and after firing
+├── economy/     # Prices, demand, orders, equipment catalogue
+├── services/    # Sound effects, backup files
+├── state/       # Store, end of day, saving and loading
+├── i18n/        # All text in one place, English only for now
+├── types/
+├── App.tsx
+└── main.tsx
+```
+
+`clay/`, `glaze/` and `economy/` are plain functions without React or Three.js, so the rules can be tested on their own. Anything random takes its random source as an argument, so that tests are repeatable.
+
+### Data model (starting point)
+
+```ts
+export type Method = 'wheel' | 'hand' | 'cast';
+export type Stage = 'wet' | 'leather-hard' | 'bone-dry' | 'bisque' | 'glazed' | 'finished';
+export type DryingMethod = 'covered' | 'shelf' | 'warm';
+
+/** The wall at evenly spaced heights, from the foot to the rim. */
+export interface Profile {
+  height: number;
+  outerRadius: number[];
+  thickness: number[];
+}
+
+export type GlazeLayer =
+  | { kind: 'dip'; glaze: string; depth: number; angle: number; seconds: number }
+  /** Points are angle and height on the surface, both from 0 to 1. */
+  | { kind: 'brush'; glaze: string; width: number; points: [number, number][] };
+
+export interface Piece {
+  id: number;
+  method: Method;
+  stage: Stage;
+  profile: Profile;
+  /** Deviations from round, for hand-built pieces. */
+  irregularity?: number[];
+  glazes: GlazeLayer[];
+  flaws: string[];
+}
+
+export interface SaveState {
+  schemaVersion: 1;
+  day: number;
+  money: number;
+  pieces: Piece[];
+}
+```
+
+- Glaze is saved as layers and strokes instead of images, because browser storage is small. The texture is drawn again from them when needed.
+- Saves have a version number from the start, and damaged entries are skipped instead of losing the whole save.
+
+### Phone requirements
+- Designed for a width of 360–390 px first. Buttons are at least 44 px and within reach of the thumb.
+- Shaping works with one finger. The finger must not hide what it shapes, so touching beside the pot works as well.
+- Full screen height with `100dvh`, safe areas for notches, and no accidental scrolling, zooming or text selection.
+- The pot mesh must update smoothly while shaping on a mid-range phone. Pixel density is capped, and heavy shadows are avoided.
+
+## Roadmap
+
+One milestone at a time, and each one is playable.
+
+| Milestone | Contents | Done when |
+| --- | --- | --- |
+| **1. The wheel** | Shaping with constant clay, wobble and collapse, cutaway view, a shelf to keep pots on, phone layout | Shaping a pot on a real phone is fun without any goal |
+| **2. The full loop** | Days, drying and cracks, shared kiln, bisque and glaze firing, dipping with a few glazes, simple selling, saving | A pot can go from clay to sold, and every failure is understandable |
+| **3. The studio** | Shop, own kilns, more shelves, brushing, hand building, demand and reputation, backup file | There is always a next thing worth saving up for |
+| **4. Casting** | Moulds from own pieces, casting, copies and wear, orders | Designing a piece for casting is a real choice |
+| **5. The business** | Helpers, recipes, automation, more places to sell | The studio runs by itself, and making originals still pays off |
+
+**The wheel is the biggest risk**, so it is built and tested on a phone before anything else. If it does not feel good, it is changed before the economy is built on top of it.
+
+## Ideas for Later
+
+- Trimming, handles, spouts and lids
+- Mixing your own glazes
+- Different clays, such as stoneware and porcelain
+- Special firings, such as raku and wood firing
+- Decorating the studio with your own pieces
+- A photo mode for finished pieces
