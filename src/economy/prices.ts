@@ -1,7 +1,10 @@
 import { volumeOf } from '../clay/clay';
-import { measure } from '../clay/measure';
+import { measure, nameShape } from '../clay/measure';
 import { DULL_BELOW, hottestSide, layersOf } from '../glaze/layers';
-import type { Piece } from '../types';
+import { paintedShare } from '../glaze/strokes';
+import { inKiln } from '../kiln/loading';
+import { KILN_IDS, type KilnId, type Piece } from '../types';
+import { mainGlaze, repeatLoss, VENUES, WANTED, type Market } from './market';
 
 export const START_MONEY = 30;
 /** Clay at the start of the game, in cubic centimetres. One of them weighs two grams. */
@@ -13,11 +16,19 @@ export const FOUND_CLAY = 1000;
 /** What the shared kiln costs for one piece. */
 export const firingFee = ({ clay }: Piece) => Math.ceil(volumeOf(clay) / 150) + 1;
 
-/** The cheapest piece is fired for free every night, so there is always a way to go on. */
-export function kilnCost(shelf: Piece[]): number {
-  const fees = shelf.filter(({ place }) => place !== null).map(firingFee);
-  return fees.length === 0 ? 0 : fees.reduce((total, fee) => total + fee, 0) - Math.min(...fees);
+/** Electricity for one firing in an own kiln, however full it is. */
+export const POWER: Record<Exclude<KilnId, 'shared'>, number> = { smallKiln: 4, largeKiln: 9 };
+
+/** In the shared kiln the cheapest piece is fired for free every night, so there is always a way to go on. */
+export function costOf(id: KilnId, shelf: Piece[]): number {
+  const loaded = inKiln(shelf, { id });
+  if (loaded.length === 0) return 0;
+  if (id !== 'shared') return POWER[id];
+  const fees = loaded.map(firingFee);
+  return fees.reduce((total, fee) => total + fee, 0) - Math.min(...fees);
 }
+/** What tonight costs, for all kilns together. */
+export const kilnCost = (shelf: Piece[]) => KILN_IDS.reduce((total, id) => total + costOf(id, shelf), 0);
 
 export type PriceReason =
   | 'size'
@@ -27,12 +38,17 @@ export type PriceReason =
   | 'light'
   | 'heavy'
   | 'colours'
+  | 'painted'
   | 'runs'
   | 'patchy'
   | 'scorched'
   | 'dull'
   | 'stuck'
-  | 'kissed';
+  | 'kissed'
+  | 'wantedShape'
+  | 'wantedGlaze'
+  | 'repeat'
+  | 'venue';
 
 export interface Price {
   total: number;
@@ -40,7 +56,11 @@ export interface Price {
   lines: { reason: PriceReason; amount: number }[];
 }
 
-export function priceOf(piece: Piece): Price {
+/** Painted glaze counts as a full coat above this share. */
+export const FULL_COAT = 0.5;
+
+/** What a piece sells for. Without a market it is what the piece itself is worth. */
+export function priceOf(piece: Piece, market?: Market): Price {
   const { clay, stage, damage, heat, scorch } = piece;
   const { height, width, evenness, average } = measure(clay);
   const base = Math.round(4 + 1.3 * Math.sqrt(height * width));
@@ -55,11 +75,22 @@ export function priceOf(piece: Piece): Price {
     add('unglazed', -0.5);
   } else {
     const layers = layersOf(piece);
-    if (new Set(layers.map(({ glaze }) => glaze)).size > 1) add('colours', 0.25);
-    if (layers.some(({ isPatchy }) => isPatchy)) add('patchy', -0.3);
+    const painted = paintedShare(clay, piece.strokes);
+    const hasCoat = layers.length > 0 || painted >= FULL_COAT;
+    if (new Set([...layers, ...piece.strokes].map(({ glaze }) => glaze)).size > 1) add('colours', 0.25);
+    if (painted > 0.02 && hasCoat) add('painted', 0.2);
+    if (!hasCoat || layers.some(({ isPatchy }) => isPatchy)) add('patchy', -0.3);
     if (!damage && layers.some(({ run }) => run * hottestSide(piece) > 0.4)) add('runs', 0.15);
     if (scorch) add('scorched', -0.1 - 0.25 * scorch.amount);
     if (heat < DULL_BELOW) add('dull', -0.2);
+  }
+  if (market) {
+    if (nameShape(clay) === market.demand.shape) add('wantedShape', WANTED);
+    if (stage === 'finished' && mainGlaze(piece) === market.demand.glaze) add('wantedGlaze', WANTED);
+    const loss = repeatLoss(piece, market);
+    if (loss > 0) add('repeat', -loss);
+    const { bonus } = VENUES[market.venue]!;
+    if (bonus > 0) add('venue', bonus);
   }
   const sum = lines.reduce((total, { amount }) => total + amount, 0);
   if (damage && damage.kind !== 'crack') lines.push({ reason: damage.kind, amount: Math.round(sum * 0.25) - sum });

@@ -3,8 +3,9 @@ import { useRef } from 'react';
 import { type PerspectiveCamera } from 'three';
 import { heightOf } from '../clay/clay';
 import { measure } from '../clay/measure';
-import { KILN, levelBottom } from '../kiln/loading';
-import { SHELF_SPACE, useGameStore } from '../state/gameStore';
+import { shelfSpace } from '../economy/shop';
+import { levelBottom, sizeOf } from '../kiln/loading';
+import { currentKiln, useGameStore } from '../state/gameStore';
 import { useViewStore } from '../state/viewStore';
 import type { View } from '../types';
 import { CAMERA_FOV, frame, GLAZE_X, KILN_X, LOADING_X, shelfLayout, SHELF_X, type Shot, type Subject } from './framing';
@@ -15,21 +16,26 @@ const LEAST_HEIGHT = 12;
 
 function subjectOf(view: View, screenWidth: number, screenHeight: number): Subject {
   if (view === 'shelf') {
-    const layout = shelfLayout(screenWidth, screenHeight, SHELF_SPACE);
+    const layout = shelfLayout(screenWidth, screenHeight, shelfSpace(useGameStore.getState().owned));
     return { x: SHELF_X, y: layout.height / 2, z: -12, width: layout.width + 12, height: layout.height + 10, tilt: 0.16 };
   }
-  const { selectedPiece, shelf, firings } = useGameStore.getState();
+  const { selectedPiece, shelf, firings, glazing } = useGameStore.getState();
   if (view === 'glaze') {
     const piece = shelf.find(({ id }) => id === selectedPiece);
     const size = piece ? measure(piece.clay) : { height: 12, width: 12 };
+    if (glazing === 'brush') {
+      return { x: GLAZE_X, y: size.height / 2 - 0.5, z: 0, width: size.width + 9, height: size.height + size.width * 0.25 + 5, tilt: 0.24 };
+    }
     return { x: GLAZE_X, y: size.height / 2 - 1.5, z: 0, width: size.width + 15, height: size.height + 23, tilt: 0.36 };
   }
   if (view === 'kiln') {
-    const { kiln, level } = useGameStore.getState();
-    const whole = { x: LOADING_X, z: 0, width: 70 };
-    if (level === null) return { ...whole, y: KILN.height / 2, height: KILN.height + 14, tilt: 0.28 };
+    const { level } = useGameStore.getState();
+    const kiln = currentKiln(useGameStore.getState());
+    const { radius, height } = sizeOf(kiln);
+    const whole = { x: LOADING_X, z: 0, width: radius * 2 + 18 };
+    if (level === null) return { ...whole, y: height / 2, height: height + 14, tilt: 0.28 };
     // Steep enough to see between the pieces.
-    return { ...whole, y: levelBottom(kiln, level) + 4, width: KILN.radius * 2 + 5, height: 62, tilt: 0.98 };
+    return { ...whole, y: levelBottom(kiln, level) + 4, width: radius * 2 + 5, height: radius * 2 + 10, tilt: 0.98 };
   }
   if (view === 'opening') {
     const size = firings[0] ? measure(firings[0].before.clay) : { height: 12, width: 12 };

@@ -17,7 +17,7 @@ export interface Clay {
 export const DRYING_METHODS = ['covered', 'shelf', 'warm'] as const;
 export type DryingMethod = (typeof DRYING_METHODS)[number];
 
-export const GLAZES = ['snow', 'celadon', 'cobalt', 'tenmoku', 'honey'] as const;
+export const GLAZES = ['snow', 'celadon', 'cobalt', 'tenmoku', 'honey', 'turquoise', 'copper'] as const;
 export type GlazeId = (typeof GLAZES)[number];
 
 /** One dip, with the pot held upside down. */
@@ -29,6 +29,15 @@ export interface Dip {
   angle: number;
   /** Time in the glaze. A longer dip gives a thicker layer. */
   seconds: number;
+}
+
+/** One pull of the brush. It lies on top of the dips and does not run. */
+export interface Stroke {
+  glaze: GlazeId;
+  /** Half the width, in centimetres. */
+  size: number;
+  /** Direction from the middle in radians, and height in centimetres, one pair after another. */
+  points: number[];
 }
 
 export type Damage =
@@ -43,7 +52,12 @@ export const PROGRAMS = ['bisque', 'glaze'] as const;
 /** What the kiln is set to. Everything in it gets the same firing. */
 export type Program = (typeof PROGRAMS)[number];
 
+export const KILN_IDS = ['shared', 'smallKiln', 'largeKiln'] as const;
+/** The shared kiln is only used until the player owns one. */
+export type KilnId = (typeof KILN_IDS)[number];
+
 export interface Kiln {
+  id: KilnId;
   program: Program;
   /** Height of the posts on each level that has a shelf above it, from the bottom. */
   posts: number[];
@@ -51,6 +65,7 @@ export interface Kiln {
 
 /** Where a piece stands in the kiln, in centimetres from the middle of the shelf. */
 export interface Place {
+  kiln: KilnId;
   level: number;
   x: number;
   z: number;
@@ -73,6 +88,7 @@ export interface Piece {
   moisture: number;
   drying: DryingMethod;
   dips: Dip[];
+  strokes: Stroke[];
   /** The lowest part was wiped clean of glaze. */
   isFootWiped: boolean;
   /** How hot this place in the kiln was. More heat makes glaze run farther, and too little leaves it dull. */
@@ -83,6 +99,11 @@ export interface Piece {
   place: Place | null;
 }
 
+/** Things that are bought once and kept. */
+export const ITEMS = ['brush', 'turquoise', 'shelf', 'copper', 'smallKiln', 'bigShelf', 'largeKiln'] as const;
+export type ItemId = (typeof ITEMS)[number];
+
+export type ShapeName = 'plate' | 'bowl' | 'cup' | 'pot' | 'vase' | 'bottle';
 export type Tool = 'shape' | 'smooth';
 export type View = 'wheel' | 'shelf' | 'glaze' | 'kiln' | 'opening';
 /** Why a pot is close to collapsing. */

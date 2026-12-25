@@ -1,8 +1,7 @@
-import type { Clay } from '../types';
+import type { Clay, ShapeName } from '../types';
 import { heightOf, thicknessAt } from './clay';
 
 export type Evenness = 'even' | 'fair' | 'uneven';
-export type ShapeName = 'plate' | 'bowl' | 'cup' | 'pot' | 'vase' | 'bottle';
 
 export interface Measures {
   height: number;

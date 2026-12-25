@@ -1,9 +1,10 @@
-import { Color, MeshPhysicalMaterial, Vector2, Vector4 } from 'three';
+import { CanvasTexture, Color, LinearFilter, MeshPhysicalMaterial, RepeatWrapping, SRGBColorSpace, Vector2, Vector4, type Texture } from 'three';
 import { heightOf, ringMiddles } from '../clay/clay';
 import { SOFT_ABOVE } from '../clay/drying';
 import { CATALOG, meltedColor } from '../glaze/catalog';
 import { coatOf, DULL_BELOW, layersOf, MAX_DIPS, SCORCH_RUN, WIPED } from '../glaze/layers';
-import type { Dip, Piece } from '../types';
+import { radiusAt, turnBetween } from '../glaze/strokes';
+import type { Clay, Dip, Piece, Stroke } from '../types';
 import { clayColor, clayRidges } from './textures';
 
 const CLAY = { wet: '#a87a60', leather: '#b98d72', dry: '#d3bba5', bisque: '#dc9168', finished: '#b5805c' };
@@ -27,6 +28,8 @@ uniform float uFire;
 uniform float uSeed;
 uniform vec2 uScorch; // direction and strength
 uniform float uDull;
+uniform sampler2D uPaint; // around the pot and up, in fired colours
+uniform float uPainted;
 uniform vec4 uScar; // where a neighbour melted on, and its size
 uniform vec2 uCrack; // height where it ends, and whether there is one
 
@@ -68,7 +71,12 @@ const GLAZING = /* glsl */ `
     coat += reach.x * uDips[i].z;
     pool = max(pool, reach.x * exp(-max(reach.y, 0.0) / 0.35));
   }
-  if (coat > 0.0) {
+  vec4 paint = vec4(0.0);
+  if (uPainted > 0.5 && vMapUv.y <= 1.0) {
+    paint = texture2D(uPaint, vec2(atan(vPlace.z, vPlace.x) / 6.2831853 + 0.5, vPlace.y / uTop));
+    paint.a = smoothstep(0.35, 0.65, paint.a);
+  }
+  if (coat > 0.0 || paint.a > 0.0) {
     vec3 raw = surface;
     vec3 fired = surface;
     for (int i = 0; i < ${MAX_DIPS}; i++) {
@@ -85,6 +93,9 @@ const GLAZING = /* glsl */ `
     float body = smoothstep(0.1, 0.75, coat + (mottle - 0.5) * 0.5) * (1.0 - 0.45 * rim);
     fired = mix(surface * 0.8, fired * mix(vec3(1.0), grain, 0.5), body);
     fired *= (1.0 - 0.3 * pool) * (0.97 + 0.06 * mottle);
+    fired = mix(fired, paint.rgb * mix(vec3(1.0), grain, 0.5), paint.a);
+    raw = mix(raw, mix(paint.rgb, vec3(0.6, 0.47, 0.4), 0.5), paint.a);
+    coat = max(coat, paint.a);
     // Too little heat leaves it chalky. Too much burns the colour brown and raises blisters.
     fired = mix(fired, vec3(dot(fired, vec3(0.33))) * 0.75 + 0.16, 0.55 * uDull);
     float scorched = scorchedAt(atan(vPlace.z, vPlace.x));
@@ -98,7 +109,7 @@ const GLAZING = /* glsl */ `
       gBlister = bubble * step(1.0 - 0.45 * scorched, dice);
       fired = mix(fired, fired * 0.35, gBlister);
     }
-    float cover = min(max(max(covers[0], covers[1]), covers[2]), 1.0);
+    float cover = min(max(max(covers[0], covers[1]), max(covers[2], paint.a)), 1.0);
     raw = mix(surface, raw * mix(vec3(1.0), grain, 0.35), smoothstep(0.0, 0.35, coat));
     diffuseColor.rgb = mix(surface, mix(raw, fired, uFire), cover);
     gGlaze = cover * (1.0 - 0.8 * gBlister) * smoothstep(0.1, 0.6, coat);
@@ -120,6 +131,35 @@ const GLAZING = /* glsl */ `
 }
 `;
 
+const PAINT = { width: 1024, height: 512 };
+
+/** Draws a stroke from point number `from` on, as round dabs that are close together. */
+function drawStroke(context: CanvasRenderingContext2D, clay: Clay, { glaze, size, points }: Stroke, from = 0) {
+  const { width, height } = PAINT;
+  const tall = heightOf(clay);
+  context.fillStyle = CATALOG[glaze].fired;
+  const dab = (angle: number, up: number) => {
+    const x = (((angle / (Math.PI * 2) + 0.5) % 1) + 1) % 1 * width;
+    const across = (size / radiusAt(clay, up) / (Math.PI * 2)) * width;
+    // Drawn on both sides of the seam at the back.
+    for (const shift of [-width, 0, width]) {
+      if (x + shift + across < 0 || x + shift - across > width) continue;
+      context.beginPath();
+      context.ellipse(x + shift, (1 - up / tall) * height, across, (size / tall) * height, 0, 0, Math.PI * 2);
+      context.fill();
+    }
+  };
+  let [angle, up] = [points[from]!, points[from + 1]!];
+  dab(angle, up);
+  for (let i = from + 2; i < points.length; i += 2) {
+    const turn = turnBetween(angle, points[i]!);
+    const rise = points[i + 1]! - up;
+    const steps = Math.ceil(Math.hypot(turn * radiusAt(clay, up), rise) / (size * 0.3));
+    for (let step = 1; step <= steps; step++) dab(angle + (turn * step) / steps, up + (rise * step) / steps);
+    [angle, up] = [points[i]!, points[i + 1]!];
+  }
+}
+
 let textures: { color: ReturnType<typeof clayColor>; ridges: ReturnType<typeof clayRidges> } | undefined;
 const shared = () => (textures ??= { color: clayColor(), ridges: clayRidges() });
 
@@ -139,8 +179,26 @@ export function createPotMaterial() {
     uSeed: { value: 0 },
     uScorch: { value: new Vector2() },
     uDull: { value: 0 },
+    uPaint: { value: null as Texture | null },
+    uPainted: { value: 0 },
     uScar: { value: new Vector4() },
     uCrack: { value: new Vector2() },
+  };
+  // Only pots with paint on them get a picture, since each one takes up memory.
+  let picture: { context: CanvasRenderingContext2D; texture: CanvasTexture } | null = null;
+  let drawn: Stroke[] = [];
+  const openPicture = () => {
+    if (picture) return picture;
+    const canvas = document.createElement('canvas');
+    Object.assign(canvas, PAINT);
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.wrapS = RepeatWrapping;
+    texture.minFilter = LinearFilter;
+    texture.generateMipmaps = false;
+    uniforms.uPaint.value = texture;
+    picture = { context: canvas.getContext('2d')!, texture };
+    return picture;
   };
   const material = new MeshPhysicalMaterial({ map: color, bumpMap: ridges, bumpScale: 0.5, roughness: 0.85, emissive: '#ffb35c', emissiveIntensity: 0 });
   material.onBeforeCompile = (shader) => {
@@ -159,9 +217,28 @@ export function createPotMaterial() {
 
   return {
     material,
+    dispose() {
+      material.dispose();
+      picture?.texture.dispose();
+    },
+    /** Adds the newest part of a stroke that is still going on. */
+    paint(clay: Clay, stroke: Stroke, from: number) {
+      const { context, texture } = openPicture();
+      drawStroke(context, clay, stroke, from);
+      texture.needsUpdate = true;
+      uniforms.uPainted.value = 1;
+    },
     /** `fire` goes from 0 before the kiln to 1 after it. `extra` is a dip that is still going on. */
     dress(piece: Piece, fire = piece.stage === 'finished' ? 1 : 0, extra?: Dip) {
-      const { clay, dips, isFootWiped, heat, scorch, damage, id } = piece;
+      const { clay, dips, isFootWiped, heat, scorch, damage, id, strokes } = piece;
+      if (strokes !== drawn && (strokes.length > 0 || picture)) {
+        const { context, texture } = openPicture();
+        context.clearRect(0, 0, PAINT.width, PAINT.height);
+        for (const stroke of strokes) drawStroke(context, clay, stroke);
+        texture.needsUpdate = true;
+      }
+      drawn = strokes;
+      uniforms.uPainted.value = strokes.length > 0 ? 1 : 0;
       const all = extra ? [...dips, extra].slice(0, MAX_DIPS) : dips;
       const layers = layersOf({ clay, dips: all, isFootWiped: extra ? false : isFootWiped });
       layers.forEach(({ glaze, depth, angle, seconds, run }, i) => {

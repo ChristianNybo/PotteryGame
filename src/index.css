@@ -132,6 +132,13 @@ body {
   touch-action: pan-x;
 }
 
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
 .night {
   position: absolute;
   inset: 0;
@@ -234,6 +241,14 @@ body {
     flex-direction: column;
   }
 
+  .hud[data-view='glaze'] .buttons {
+    flex-direction: row;
+  }
+
+  .hud[data-view='glaze'] .buttons button {
+    padding-inline: 0.25rem;
+  }
+
   .programs span,
   .waiting + p {
     display: none;
@@ -244,6 +259,7 @@ body {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
+  .hud[data-view='glaze'] .hud-bottom,
   .hud[data-view='kiln'] .hud-bottom {
     width: calc(17rem + env(safe-area-inset-right));
   }
@@ -269,22 +285,23 @@ body {
     grid-column: 1 / -1;
   }
 
-  .hud-bottom > .pill {
+  .hud-bottom .pill {
     min-height: 2.75rem;
     font-size: 0.8125rem;
     line-height: 1.2;
   }
 
-  .hud-bottom > .pill:has(+ .card .methods) {
+  .hud-bottom > .pills:has(+ .card .methods) {
     display: none;
   }
 
   .card > .swatches {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(1.875rem, 1fr));
+    gap: 0.25rem;
   }
 
-  .swatches span:last-child {
+  .swatches span + span {
     display: none;
   }
 

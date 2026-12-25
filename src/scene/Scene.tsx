@@ -1,5 +1,6 @@
 import { Canvas } from '@react-three/fiber';
 import { useGameStore } from '../state/gameStore';
+import { BrushStation } from './BrushStation';
 import { CameraRig } from './CameraRig';
 import { CAMERA_FOV } from './framing';
 import { GlazeStation } from './GlazeStation';
@@ -28,6 +29,7 @@ export function Scene() {
         <Wheel />
         <Shelf />
         <GlazeStation />
+        <BrushStation />
         <LoadingKiln />
         <KilnOpening />
       </Canvas>

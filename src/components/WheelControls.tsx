@@ -3,7 +3,8 @@ import { BAG } from '../economy/prices';
 import { strings } from '../i18n/en';
 import { THICKNESS_COLORS } from '../scene/potGeometry';
 import { sfx } from '../services/sfx';
-import { SHELF_SPACE, spendable, useGameStore } from '../state/gameStore';
+import { shelfSpace } from '../economy/shop';
+import { spendable, useGameStore } from '../state/gameStore';
 import type { Tool } from '../types';
 import { CutawayIcon, ShapeIcon, SmoothIcon } from './icons';
 
@@ -70,7 +71,7 @@ export function WheelControls() {
   const isCutaway = useGameStore((state) => state.isCutaway);
   const toggleCutaway = useGameStore((state) => state.toggleCutaway);
   const isShaped = useGameStore((state) => state.isShaped);
-  const isFull = useGameStore((state) => state.shelf.length >= SHELF_SPACE);
+  const isFull = useGameStore((state) => state.shelf.length >= shelfSpace(state.owned));
   const collapse = useGameStore((state) => state.collapse);
   const claySize = useGameStore((state) => state.claySize);
   const startLump = useGameStore((state) => state.startLump);

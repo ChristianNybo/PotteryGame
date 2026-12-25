@@ -112,7 +112,7 @@ function HeldPot({ piece }: { piece: Piece }) {
 
 /** A bucket of glaze that is just wide enough for the pot. */
 export function GlazeStation() {
-  const isShown = useGameStore((state) => state.view === 'glaze');
+  const isShown = useGameStore((state) => state.view === 'glaze' && state.glazing === 'dip');
   const piece = useGameStore((state) => state.shelf.find(({ id }) => id === state.selectedPiece));
   const glaze = useGameStore((state) => state.glaze);
   if (!isShown || !piece) return null;

@@ -3,36 +3,36 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Plane, Raycaster, Vector2, Vector3 } from 'three';
 import { heightOf } from '../clay/clay';
 import { warningsFor } from '../kiln/heat';
-import { isLoaded, KILN, levelBottom, POST, POST_ANGLES, SAFE_WALL, SHELF_THICKNESS } from '../kiln/loading';
-import { useGameStore } from '../state/gameStore';
+import { inKiln, levelBottom, POST_RADIUS, postsOf, SAFE_WALL, SHELF_THICKNESS, sizeOf, type KilnSize } from '../kiln/loading';
+import { currentKiln, useGameStore } from '../state/gameStore';
 import { paintBadges } from './badges';
 import { LOADING_X } from './framing';
 import { Pot } from './Pot';
 
 const WALL = 7;
-const COILS = Array.from({ length: 10 }, (_, i) => 4 + i * 5.8);
-const SHELF_RADIUS = KILN.radius - 0.8;
+const COIL_DISTANCE = 5.8;
 
 /** The back half of the kiln. The front is left out, so the inside can be seen. */
-function Shell() {
-  const outside = KILN.radius + WALL;
+function Shell({ radius, height }: KilnSize) {
+  const outside = radius + WALL;
+  const coils = Array.from({ length: Math.floor((height - 2) / COIL_DISTANCE) }, (_, i) => 4 + i * COIL_DISTANCE);
   return (
     <>
-      <mesh position={[0, KILN.height / 2, 0]} receiveShadow>
-        <cylinderGeometry args={[KILN.radius, KILN.radius, KILN.height, 48, 1, true, Math.PI / 2, Math.PI]} />
+      <mesh position={[0, height / 2, 0]} receiveShadow>
+        <cylinderGeometry args={[radius, radius, height, 48, 1, true, Math.PI / 2, Math.PI]} />
         <meshStandardMaterial color="#d8bd9c" roughness={1} side={2} />
       </mesh>
-      <mesh position={[0, KILN.height / 2, 0]}>
-        <cylinderGeometry args={[outside, outside, KILN.height, 48, 1, true, Math.PI / 2, Math.PI]} />
+      <mesh position={[0, height / 2, 0]}>
+        <cylinderGeometry args={[outside, outside, height, 48, 1, true, Math.PI / 2, Math.PI]} />
         <meshStandardMaterial color="#8f9aa0" roughness={0.4} metalness={0.5} side={2} />
       </mesh>
-      <mesh position={[0, KILN.height, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[KILN.radius, outside, 48, 1, 0, Math.PI]} />
+      <mesh position={[0, height, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[radius, outside, 48, 1, 0, Math.PI]} />
         <meshStandardMaterial color="#e6d0b2" roughness={1} />
       </mesh>
       {[-1, 1].map((side) => (
-        <mesh key={side} position={[side * (KILN.radius + WALL / 2), KILN.height / 2, 0]}>
-          <planeGeometry args={[WALL, KILN.height]} />
+        <mesh key={side} position={[side * (radius + WALL / 2), height / 2, 0]}>
+          <planeGeometry args={[WALL, height]} />
           <meshStandardMaterial color="#e6d0b2" roughness={1} />
         </mesh>
       ))}
@@ -40,9 +40,9 @@ function Shell() {
         <cylinderGeometry args={[outside, outside, 6, 64]} />
         <meshStandardMaterial color="#cdb18e" roughness={1} />
       </mesh>
-      {COILS.map((height) => (
-        <mesh key={height} position={[0, height, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[KILN.radius - 0.2, 0.45, 8, 60, Math.PI]} />
+      {coils.map((up) => (
+        <mesh key={up} position={[0, up, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[radius - 0.2, 0.45, 8, 60, Math.PI]} />
           <meshStandardMaterial color="#a8481c" emissive="#e0480c" emissiveIntensity={0.35} roughness={0.6} />
         </mesh>
       ))}
@@ -92,7 +92,9 @@ function useSliding() {
 
 function Contents() {
   const shelf = useGameStore((state) => state.shelf);
-  const kiln = useGameStore((state) => state.kiln);
+  const kiln = useGameStore(currentKiln);
+  const { radius } = sizeOf(kiln);
+  const shelfRadius = radius - 0.8;
   const level = useGameStore((state) => state.level);
   const selected = useGameStore((state) => state.selectedPiece);
   const grab = useSliding();
@@ -105,19 +107,19 @@ function Contents() {
     <>
       {Array.from({ length: highest + 1 }, (_, i) => (
         <mesh key={i} position={[0, levelBottom(kiln, i) - SHELF_THICKNESS / 2, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[SHELF_RADIUS, SHELF_RADIUS, SHELF_THICKNESS, 64]} />
+          <cylinderGeometry args={[shelfRadius, shelfRadius, SHELF_THICKNESS, 64]} />
           <meshStandardMaterial color="#e9e0d0" roughness={0.95} />
         </mesh>
       ))}
       {kiln.posts.slice(0, highest + 1).map((height, i) =>
-        POST_ANGLES.map((angle) => (
+        postsOf(kiln).map(({ x, z }) => (
           <mesh
-            key={`${i},${angle}`}
-            position={[Math.cos(angle) * POST.distance, levelBottom(kiln, i) + height / 2, Math.sin(angle) * POST.distance]}
+            key={`${i},${x}`}
+            position={[x, levelBottom(kiln, i) + height / 2, z]}
             castShadow
             receiveShadow
           >
-            <cylinderGeometry args={[POST.radius, POST.radius, height, 20]} />
+            <cylinderGeometry args={[POST_RADIUS, POST_RADIUS, height, 20]} />
             <meshStandardMaterial color="#c9b697" roughness={0.95} />
           </mesh>
         )),
@@ -125,11 +127,11 @@ function Contents() {
       {level !== null && kiln.program === 'glaze' && (
         // Glaze that stands in this ring gets scorched.
         <mesh position={[0, levelBottom(kiln, level) + 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[KILN.radius - SAFE_WALL, SHELF_RADIUS, 64]} />
+          <ringGeometry args={[radius - SAFE_WALL, shelfRadius, 64]} />
           <meshBasicMaterial color="#e2571b" transparent opacity={0.32} depthWrite={false} />
         </mesh>
       )}
-      {shelf.filter(isLoaded).map((piece) => {
+      {inKiln(shelf, kiln).map((piece) => {
         const { id, place, clay } = piece;
         if (place.level > highest) return null;
         const bottom = levelBottom(kiln, place.level);
@@ -163,16 +165,17 @@ function Contents() {
 /** The kiln, open at the front, where pieces and shelves are placed before a firing. */
 export function LoadingKiln() {
   const isShown = useGameStore((state) => state.view === 'kiln');
+  const size = useGameStore((state) => sizeOf(currentKiln(state)));
   if (!isShown) return null;
   return (
     <group position={[LOADING_X, 0, 0]}>
-      <Shell />
+      <Shell {...size} />
       <Contents />
       <mesh position={[0, -12, 0]} receiveShadow>
         <boxGeometry args={[220, 12, 92]} />
         <meshStandardMaterial color="#8a6248" roughness={0.95} />
       </mesh>
-      <pointLight position={[0, KILN.height + 14, 22]} color="#fff0dc" intensity={1800} distance={150} />
+      <pointLight position={[0, size.height + 14, 22]} color="#fff0dc" intensity={1800} distance={150} />
     </group>
   );
 }

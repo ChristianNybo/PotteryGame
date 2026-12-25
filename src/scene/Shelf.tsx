@@ -1,7 +1,8 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import { measure } from '../clay/measure';
-import { SHELF_SPACE, useGameStore } from '../state/gameStore';
+import { shelfSpace } from '../economy/shop';
+import { useGameStore } from '../state/gameStore';
 import { shelfLayout, SHELF_X, SLOT } from './framing';
 import { badgeOf, paintBadges } from './badges';
 import { Pot } from './Pot';
@@ -15,7 +16,8 @@ export function Shelf() {
   const selected = useGameStore((state) => state.selectedPiece);
   const selectPiece = useGameStore((state) => state.selectPiece);
   const { width, height } = useThree((state) => state.size);
-  const layout = shelfLayout(width, height, SHELF_SPACE);
+  const space = useGameStore((state) => shelfSpace(state.owned));
+  const layout = shelfLayout(width, height, space);
   const grain = useMemo(() => {
     const texture = woodGrain();
     texture.repeat.set(2, 0.4);

@@ -1,21 +1,24 @@
+import { useShallow } from 'zustand/react/shallow';
 import { useState } from 'react';
 import { crackRisk, isSoft, nightsLeft } from '../clay/drying';
 import { measure, nameShape } from '../clay/measure';
 import { kilnCost, priceOf } from '../economy/prices';
-import { KilnIcon } from './icons';
+import { CoinIcon, KilnIcon } from './icons';
+import { ShopPanel } from './ShopPanel';
+import { inKiln } from '../kiln/loading';
 import { strings } from '../i18n/en';
 import { sfx } from '../services/sfx';
-import { canFire, canSell, kilnLoad, useGameStore } from '../state/gameStore';
+import { canFire, canSell, isGlazed, kilnLoad, useGameStore } from '../state/gameStore';
 import { DRYING_METHODS, type Piece } from '../types';
 
 const RISK_COLORS = { safe: 'text-green-800', risky: 'text-amber-800', likely: 'text-red-800' };
 
 function stageName(piece: Piece): string {
-  const { stage, moisture, damage, dips } = piece;
+  const { stage, moisture, damage } = piece;
   const { stages } = strings;
   if (damage?.kind === 'crack') return stages.cracked;
   if (stage === 'finished') return stages.finished;
-  if (stage === 'bisque') return dips.length > 0 ? stages.glazed : stages.bisque;
+  if (stage === 'bisque') return isGlazed(piece) ? stages.glazed : stages.bisque;
   return isSoft(piece) ? stages.wet : moisture > 0 ? stages.leather : stages.dry;
 }
 
@@ -48,10 +51,13 @@ function DryingChoice({ piece }: { piece: Piece }) {
   );
 }
 
+const useMarket = () => useGameStore(useShallow(({ day, demand, sales, venue }) => ({ day, demand, sales, venue })));
+
 function PriceTag({ piece }: { piece: Piece }) {
+  const market = useMarket();
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-0.5 text-sm tabular-nums">
-      {priceOf(piece).lines.map(({ reason, amount }) => (
+      {priceOf(piece, market).lines.map(({ reason, amount }) => (
         <li key={reason} className={amount < 0 ? 'text-red-800' : ''}>
           {strings.reasons[reason]} {reason === 'size' ? amount : amount < 0 ? `−${-amount}` : `+${amount}`}
         </li>
@@ -62,8 +68,10 @@ function PriceTag({ piece }: { piece: Piece }) {
 
 function PieceCard({ piece }: { piece: Piece }) {
   const { reshapePiece, discardPiece, startGlazing, sellPiece, openKiln } = useGameStore.getState();
+  const market = useMarket();
   const [isAsking, setIsAsking] = useState(false);
-  const { id, clay, stage, moisture, damage, dips, place } = piece;
+  const { id, clay, stage, moisture, damage, place } = piece;
+  const hasGlaze = isGlazed(piece);
   const isInKiln = place !== null;
   const { height, width, thinnest, evenness } = measure(clay);
   const isRaw = stage === 'raw';
@@ -101,7 +109,7 @@ function PieceCard({ piece }: { piece: Piece }) {
       {isCracked && <p className="font-semibold text-red-800">{strings.crackedNote}</p>}
       {isDrying && <DryingChoice piece={piece} />}
       {isRaw && moisture > 0 && canFire(piece) && <p className="font-semibold text-red-800">{strings.dampWarning}</p>}
-      {canSell(piece) && <PriceTag piece={piece} />}
+      {canSell(piece) && (stage === 'finished' || !hasGlaze) && <PriceTag piece={piece} />}
       <div className="buttons flex gap-2">
         {!isInKiln && (
           <button type="button" onClick={() => setIsAsking(true)} className="secondary">
@@ -114,8 +122,8 @@ function PieceCard({ piece }: { piece: Piece }) {
           </button>
         )}
         {stage === 'bisque' && !isInKiln && (
-          <button type="button" onClick={() => startGlazing(id)} className={dips.length > 0 ? 'secondary' : 'primary'}>
-            {dips.length > 0 ? strings.changeGlaze : strings.glaze}
+          <button type="button" onClick={() => startGlazing(id)} className={hasGlaze ? 'secondary' : 'primary'}>
+            {hasGlaze ? strings.changeGlaze : strings.glaze}
           </button>
         )}
         {canFire(piece) && (
@@ -123,14 +131,14 @@ function PieceCard({ piece }: { piece: Piece }) {
             {isInKiln ? strings.seeInKiln : strings.putInKiln}
           </button>
         )}
-        {canSell(piece) && dips.length === 0 && (
+        {canSell(piece) && !hasGlaze && stage !== 'finished' && (
           <button type="button" onClick={() => sellPiece(id) > 0 && sfx.sell()} className="secondary">
-            {strings.sell(priceOf(piece).total)}
+            {strings.sell(priceOf(piece, market).total)}
           </button>
         )}
         {stage === 'finished' && (
           <button type="button" onClick={() => sellPiece(id) > 0 && sfx.sell()} className="primary">
-            {strings.sell(priceOf(piece).total)}
+            {strings.sell(priceOf(piece, market).total)}
           </button>
         )}
       </div>
@@ -142,22 +150,40 @@ export function ShelfControls() {
   const shelf = useGameStore((state) => state.shelf);
   const selected = useGameStore((state) => state.selectedPiece);
   const piece = shelf.find(({ id }) => id === selected);
-  const program = useGameStore((state) => state.kiln.program);
+  const { demand, day } = useMarket();
+  const [isShopping, setIsShopping] = useState(false);
+  /** Null when two kilns do different things. */
+  const program = useGameStore((state) => {
+    const programs = new Set(state.kilns.filter((kiln) => inKiln(state.shelf, kiln).length > 0).map((kiln) => kiln.program));
+    return programs.size === 1 ? [...programs][0]! : null;
+  });
   const openKiln = useGameStore((state) => state.openKiln);
   const load = kilnLoad(shelf);
   return (
     <>
-      {(shelf.some(canFire) || load > 0) && (
-        <button type="button" onClick={() => openKiln()} className="pill tabular-nums">
-          <KilnIcon />
-          {load > 0 ? strings.kilnTonight(program, load, kilnCost(shelf)) : strings.kilnEmpty}
-        </button>
-      )}
+      <div className="pills">
+        {(shelf.some(canFire) || load > 0) && (
+          <button type="button" onClick={() => openKiln()} className="pill tabular-nums">
+            <KilnIcon />
+            {load > 0 ? strings.kilnTonight(program, load, kilnCost(shelf)) : strings.kilnEmpty}
+          </button>
+        )}
+        {!piece && (
+          <button type="button" onClick={() => setIsShopping(true)} className="pill">
+            <CoinIcon />
+            {strings.shop}
+          </button>
+        )}
+      </div>
       {piece ? (
         <PieceCard key={piece.id} piece={piece} />
       ) : (
-        <p className="chip">{shelf.length === 0 ? strings.emptyShelf : strings.chooseHint}</p>
+        <div className="chip text-sm">
+          <p>{shelf.length === 0 ? strings.emptyShelf : strings.chooseHint}</p>
+          <p className="font-semibold">{strings.demand(demand.shape, demand.glaze, demand.until - day)}</p>
+        </div>
       )}
+      {isShopping && <ShopPanel onClose={() => setIsShopping(false)} />}
     </>
   );
 }

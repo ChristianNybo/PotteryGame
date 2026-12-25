@@ -8,7 +8,9 @@ import { newPiece } from '../state/gameStore';
 import { GLAZES, type Dip, type Piece } from '../types';
 import type { Kiln, Place } from '../types';
 import { passNight } from './night';
+import { FIRST_DEMAND, repeatLoss, rememberSale, type Market } from './market';
 import { priceOf } from './prices';
+import { paintedShare } from '../glaze/strokes';
 
 const even = createClay('medium');
 for (let i = 0; i < 4; i++) for (let y = 0; y < heightOf(even); y += 0.1) shape(even, y, 0, 0.1);
@@ -20,8 +22,8 @@ const piece = (changes: Partial<Piece> = {}): Piece => ({ ...newPiece(1, even), 
 const dip = (changes: Partial<Dip> = {}): Dip => ({ glaze: 'celadon', depth: 6, angle: 0, seconds: 3, ...changes });
 const glazed = (...dips: Dip[]) => piece({ stage: 'bisque', moisture: 0, dips });
 
-const kilnFor = (program: Kiln['program']): Kiln => ({ program, posts: [16] });
-const at = (x: number, level = 1): Place => ({ level, x, z: 0 });
+const kilnFor = (program: Kiln['program']): Kiln => ({ id: 'shared', program, posts: [16] });
+const at = (x: number, level = 1): Place => ({ kiln: 'shared', level, x, z: 0 });
 
 test('cracks need both fast drying and uneven walls', () => {
   expect(measure(even).evenness).toBe('even');
@@ -38,16 +40,16 @@ test('patience is slower', () => {
 });
 
 test('a night dries, cracks and fires', () => {
-  const dry = passNight([piece({ drying: 'warm' })], kilnFor('bisque'), () => 0.99);
+  const dry = passNight([piece({ drying: 'warm' })], [kilnFor('bisque')], () => 0.99);
   expect(dry.dried).toHaveLength(1);
-  const crack = passNight([piece({ clay: uneven, drying: 'warm' })], kilnFor('bisque'), () => 0);
+  const crack = passNight([piece({ clay: uneven, drying: 'warm' })], [kilnFor('bisque')], () => 0);
   expect(crack.shelf[0]!.damage).toMatchObject({ kind: 'crack' });
   // A cracked piece stays as it is.
-  expect(passNight(crack.shelf, kilnFor('bisque'), () => 0).shelf).toEqual(crack.shelf);
+  expect(passNight(crack.shelf, [kilnFor('bisque')], () => 0).shelf).toEqual(crack.shelf);
 });
 
 test('only damp clay bursts in the kiln', () => {
-  const fire = (moisture: number, luck: number) => passNight([piece({ moisture, place: at(0) })], kilnFor('bisque'), () => luck).firings[0]!.after;
+  const fire = (moisture: number, luck: number) => passNight([piece({ moisture, place: at(0) })], [kilnFor('bisque')], () => luck).firings[0]!.after;
   expect(fire(0, 0)).toMatchObject({ stage: 'bisque', place: null });
   expect(fire(0.5, 0.2)).toBeNull();
 });
@@ -75,7 +77,7 @@ test('the outlook says what will go wrong', () => {
 test('the kiln does what the outlook promised, in hot and cool places', () => {
   const [safe, bad] = [glazed(dip()), glazed(dip({ depth: heightOf(even) }))];
   for (const luck of [0, 0.5, 0.999]) {
-    const night = passNight([safe, bad].map((item, i) => ({ ...item, id: i, place: at(i * 16 - 8) })), kilnFor('glaze'), () => luck);
+    const night = passNight([safe, bad].map((item, i) => ({ ...item, id: i, place: at(i * 16 - 8) })), [kilnFor('glaze')], () => luck);
     expect(night.shelf.map(({ damage }) => damage?.kind ?? null)).toEqual([null, 'stuck']);
     expect(night.shelf[0]!.heat).toBeGreaterThanOrEqual(HEAT.low);
     expect(night.shelf[0]!.heat).toBeLessThanOrEqual(HEAT.high);
@@ -93,4 +95,27 @@ test('better work costs more, and the lines add up', () => {
 
 test('every pair of glazes has a colour', () => {
   for (const a of GLAZES) for (const b of GLAZES) expect(meltedColor(a, b)).toMatch(/^#[0-9a-f]{6}$/);
+});
+
+test('customers pay more for what they want, and less for the same thing again', () => {
+  const cobalt = piece({ stage: 'finished', moisture: 0, dips: [dip({ glaze: 'cobalt' })] });
+  const market: Market = { day: 3, demand: { ...FIRST_DEMAND, shape: 'plate' }, sales: [], venue: 0 };
+  expect(priceOf(cobalt, market).total).toBeGreaterThan(priceOf(cobalt).total);
+  const later = { ...market, sales: rememberSale(cobalt, { ...market, sales: rememberSale(cobalt, market) }) };
+  expect(priceOf(cobalt, later).total).toBeLessThan(priceOf(cobalt, market).total);
+  expect(repeatLoss(piece({ ...cobalt, dips: [dip()] }), later)).toBe(0);
+  expect(repeatLoss(cobalt, { ...later, day: 20 })).toBe(0);
+  expect(priceOf(cobalt, { ...market, venue: 3 }).total).toBeGreaterThan(priceOf(cobalt, market).total);
+});
+
+test('paint is measured, and pays off on a glazed pot', () => {
+  const tall = heightOf(even);
+  const band = { glaze: 'cobalt' as const, size: 1, points: Array.from({ length: 41 }, (_, i) => [(i * Math.PI) / 20, tall / 2]).flat() };
+  const share = paintedShare(even, [band]);
+  expect(share).toBeGreaterThan(1.8 / tall);
+  expect(share).toBeLessThan(3.5 / tall);
+  const total = (changes: Partial<Piece>) => priceOf(piece({ stage: 'finished', moisture: 0, ...changes })).total;
+  expect(total({ dips: [dip()], strokes: [band] })).toBeGreaterThan(total({ dips: [dip()] }));
+  // One stripe is not a glaze.
+  expect(total({ strokes: [band] })).toBeLessThan(total({ dips: [dip()] }));
 });

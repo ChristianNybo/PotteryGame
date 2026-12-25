@@ -6,7 +6,7 @@ A cosy 3D pottery studio in the browser. Shape clay by hand, on the wheel or in 
 
 **Core loop:** shape → dry → bisque fire → glaze → glaze fire → sell → buy equipment.
 
-**Status:** [Milestones 1 and 2](#roadmap) are built: the wheel, and the full loop from clay to a sold pot. Milestone 3, the studio, comes next.
+**Status:** [Milestones 1 and 2](#roadmap) are built, and most of Milestone 3: the shop, own kilns, brushing, demand and reputation. Hand building is what is left of it.
 
 ## Getting Started
 
@@ -50,6 +50,16 @@ Every push to `main` is tested and deployed to GitHub Pages. This needs *Setting
 - [ ] Dragging down lowers the pot into the glaze, dragging sideways tilts it, and letting go lifts it out.
 - [ ] A longer dip gives a thicker layer. Overlapping dips give a third colour after firing.
 - [ ] The text warns before glaze reaches the foot, and the kiln keeps that promise. *Wipe foot* and *Wash off* work.
+
+**Brushing**
+- [ ] A finger on the pot paints, and a drag beside it turns the pot. With *Spin* on, a finger held still paints an even band.
+- [ ] *Undo* takes back one stroke. Paint is pale before the glaze firing and gets its colour in the kiln.
+
+**Shop and customers**
+- [ ] Each item can be bought once, and the money goes down by its price.
+- [ ] The first own kiln replaces the shared one. With two, bisque and glaze can be fired on the same night.
+- [ ] The wanted shape and glaze raise the price and change every five days. Selling the same design again lowers it for a while.
+- [ ] A backup file can be saved and opened again, after a question.
 
 **Money and clay**
 - [ ] The price shows what raised and lowered it, and *Sell* pays exactly that.
@@ -115,7 +125,7 @@ The risk is shown before the day ends, as *safe*, *risky* or *likely to crack*, 
 
 - **Bisque firing** hardens the dry clay so that it can be glazed. **Glaze firing** melts the glaze.
 - A kiln fires overnight, costs money and has limited room. Filling it well is part of the game.
-- A kiln has one **program** a night: bisque or glaze. A player who owns two kilns can run both on the same night. More programs, with other temperatures and speeds, can follow.
+- A kiln has one **program** a night: bisque or glaze. The shared kiln is used until the player buys one. A player who owns two kilns can run both on the same night. More programs, with other temperatures and speeds, can follow.
 - The player **loads the kiln by hand**: places each piece, and sets shelves on posts. Three posts carry each shelf and always stand above each other.
 
 | When loading | What happens |
@@ -155,7 +165,7 @@ What limits a day is **clay, shelf space and kiln room**. These are also the thi
 
 - **Price** depends on size, evenness, shape, glaze, method and current demand. The sale shows what raised or lowered it, so the player learns from it.
 - **Selling the same design again and again** lowers its price for a while. New designs keep the business healthy.
-- **Reputation** grows with good pieces and opens better places to sell: market stall → shop → online orders → gallery.
+- **Reputation** grows with good pieces, and damaged ones hurt it. It opens better places to sell, which pay more: market stall → craft shop → online shop → gallery.
 - **Orders** ask for something specific, such as four similar blue mugs in six days.
 - **No dead ends.** Unfired clay can always be recycled for free, and there is always a cheap way to get a few pieces fired.
 
@@ -233,6 +243,8 @@ export interface Piece {
   moisture: number;
   drying: DryingMethod;
   dips: Dip[];
+  /** Brush strokes on top of the dips. */
+  strokes: Stroke[];
   isFootWiped: boolean;
   /** How hot this place in the kiln was. More heat makes glaze run farther, and too little leaves it dull. */
   heat: number;

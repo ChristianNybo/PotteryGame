@@ -50,7 +50,7 @@ const BOARD = 2;
 
 /** Upright screens get a tall shelf, and wide screens a wide one. */
 export function shelfLayout(width: number, height: number, space: number) {
-  const columns = width < height ? 3 : 6;
+  const columns = width < height ? (space > 12 ? 4 : 3) : space / 2;
   const rows = Math.ceil(space / columns);
   const place = (index: number) => ({
     x: SHELF_X + ((index % columns) - (columns - 1) / 2) * SLOT.width,

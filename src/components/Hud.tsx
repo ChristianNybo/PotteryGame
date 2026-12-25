@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { strings } from '../i18n/en';
 import { sfx } from '../services/sfx';
-import { SHELF_SPACE, spendable, useGameStore } from '../state/gameStore';
+import { shelfSpace } from '../economy/shop';
+import { spendable, useGameStore } from '../state/gameStore';
 import { useViewStore } from '../state/viewStore';
 import type { View } from '../types';
 import { GlazeControls } from './GlazeControls';
@@ -30,6 +31,7 @@ export function Hud() {
   const view = useGameStore((state) => state.view);
   const setView = useGameStore((state) => state.setView);
   const count = useGameStore((state) => state.shelf.length);
+  const space = useGameStore((state) => shelfSpace(state.owned));
   const day = useGameStore((state) => state.day);
   const money = useGameStore(spendable);
   const news = useGameStore((state) => state.news);
@@ -102,7 +104,7 @@ export function Hud() {
         {view === 'wheel' && (
           <button type="button" onClick={() => setView('shelf')} className="pill tabular-nums">
             <ShelfIcon />
-            {strings.shelf(count, SHELF_SPACE)}
+            {strings.shelf(count, space)}
           </button>
         )}
         {(view === 'shelf' || view === 'kiln') && (

@@ -1,9 +1,9 @@
 import { nameShape } from '../clay/measure';
-import { kilnCost } from '../economy/prices';
+import { costOf } from '../economy/prices';
 import { strings } from '../i18n/en';
 import { crowding, levelMood, warningsFor } from '../kiln/heat';
-import { addShelf, isLoaded, levelCount, onLevel, programFor, shortestPosts, spareHeight, type Loaded } from '../kiln/loading';
-import { canFire, kilnLoad, useGameStore } from '../state/gameStore';
+import { addShelf, inKiln, isLoaded, levelCount, onLevel, programFor, shortestPosts, spareHeight, type Loaded } from '../kiln/loading';
+import { canFire, currentKiln, useGameStore } from '../state/gameStore';
 import { PROGRAMS, type Clay } from '../types';
 
 /** The outline of a pot, to choose it by. */
@@ -26,7 +26,7 @@ function Outline({ clay }: { clay: Clay }) {
 
 function LoadedPiece({ piece }: { piece: Loaded }) {
   const shelf = useGameStore((state) => state.shelf);
-  const kiln = useGameStore((state) => state.kiln);
+  const kiln = useGameStore(currentKiln);
   const unloadPiece = useGameStore((state) => state.unloadPiece);
   const warnings = warningsFor(kiln, shelf, piece);
   return (
@@ -53,7 +53,7 @@ function LoadedPiece({ piece }: { piece: Loaded }) {
 /** Pieces that can be put on the chosen shelf. */
 function Waiting({ level }: { level: number }) {
   const shelf = useGameStore((state) => state.shelf);
-  const program = useGameStore((state) => state.kiln.program);
+  const program = useGameStore((state) => currentKiln(state).program);
   const loadPiece = useGameStore((state) => state.loadPiece);
   const waiting = shelf.filter((piece) => canFire(piece) && !piece.place && programFor(piece) === program);
   if (waiting.length === 0) return <p className="text-sm text-stone-600">{strings.noneWaiting[program]}</p>;
@@ -75,11 +75,11 @@ function Waiting({ level }: { level: number }) {
 /** Length of the posts that carry the shelf above, or a way to take an empty top shelf out. */
 function ShelfRow({ level }: { level: number }) {
   const shelf = useGameStore((state) => state.shelf);
-  const kiln = useGameStore((state) => state.kiln);
+  const kiln = useGameStore(currentKiln);
   const { changePosts, removeKilnShelf } = useGameStore.getState();
   const height = kiln.posts[level];
   if (height === undefined) {
-    if (level === 0 || onLevel(shelf, level).length > 0) return null;
+    if (level === 0 || onLevel(shelf, kiln, level).length > 0) return null;
     return (
       <button type="button" onClick={removeKilnShelf} className="secondary !min-h-11 !flex-none">
         {strings.removeShelf}
@@ -92,7 +92,7 @@ function ShelfRow({ level }: { level: number }) {
       <button
         type="button"
         aria-label={strings.shorterPosts}
-        disabled={height <= shortestPosts(shelf, level)}
+        disabled={height <= shortestPosts(shelf, kiln, level)}
         onClick={() => changePosts(level, -1)}
         className="secondary !min-h-11 !flex-none px-5 text-xl"
       >
@@ -114,21 +114,31 @@ function ShelfRow({ level }: { level: number }) {
 /** Everything about tonight's firing: the program, the shelves and where each piece stands. */
 export function KilnControls() {
   const shelf = useGameStore((state) => state.shelf);
-  const kiln = useGameStore((state) => state.kiln);
+  const kiln = useGameStore(currentKiln);
   const level = useGameStore((state) => state.level);
   const refusal = useGameStore((state) => state.refusal);
   const selected = useGameStore((state) => state.shelf.find(({ id }) => id === state.selectedPiece));
-  const { setProgram, setLevel, addKilnShelf } = useGameStore.getState();
-  const load = kilnLoad(shelf);
-  const problems = shelf.filter(isLoaded).filter((piece) => warningsFor(kiln, shelf, piece).length > 0).length;
-  const isCrowded = level !== null && kiln.program === 'glaze' && crowding(shelf, level) > 0.35;
+  const kilns = useGameStore((state) => state.kilns);
+  const { chooseKiln, setProgram, setLevel, addKilnShelf } = useGameStore.getState();
+  const load = inKiln(shelf, kiln).length;
+  const problems = inKiln(shelf, kiln).filter((piece) => warningsFor(kiln, shelf, piece).length > 0).length;
+  const isCrowded = level !== null && kiln.program === 'glaze' && crowding(kiln, shelf, level) > 0.35;
 
   return (
     <>
       <p role="status" className={`chip ${refusal ? 'font-semibold text-red-900' : 'font-semibold tabular-nums'}`}>
-        {refusal ? strings.refusals[refusal] : strings.kilnSummary(load, kilnCost(shelf), problems)}
+        {refusal ? strings.refusals[refusal] : strings.kilnSummary(load, costOf(kiln.id, shelf), problems)}
       </p>
       <div className="card !gap-2.5 !p-3">
+        {kilns.length > 1 && (
+          <div className="flex gap-1.5">
+            {kilns.map(({ id }) => (
+              <button key={id} type="button" aria-pressed={id === kiln.id} onClick={() => chooseKiln(id)} className="choice !min-h-11">
+                {strings.kilnNames[id]}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="programs flex gap-1.5">
           {PROGRAMS.map((program) => (
             <button

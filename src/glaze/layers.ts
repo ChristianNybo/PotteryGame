@@ -69,12 +69,12 @@ export function layersOf({ clay, dips, isFootWiped }: Pick<Piece, 'clay' | 'dips
 export const clearance = (layers: Layer[], heat: number) =>
   Math.min(Infinity, ...layers.map(({ edge, run }) => edge - run * heat - 0.05));
 
-export type Outlook = 'bare' | 'covers-foot' | 'may-stick' | 'sticks' | 'runs' | 'patchy' | 'good';
+export type Outlook = 'bare' | 'painted' | 'covers-foot' | 'may-stick' | 'sticks' | 'runs' | 'patchy' | 'good';
 
 /** What the player can expect from the kiln. */
-export function outlookOf(piece: Pick<Piece, 'clay' | 'dips' | 'isFootWiped'>): Outlook {
+export function outlookOf(piece: Pick<Piece, 'clay' | 'dips' | 'isFootWiped' | 'strokes'>): Outlook {
   const layers = layersOf(piece);
-  if (layers.length === 0) return 'bare';
+  if (layers.length === 0) return piece.strokes.length > 0 ? 'painted' : 'bare';
   if (layers.some(({ edge }) => edge < 0.1)) return 'covers-foot';
   if (clearance(layers, HEAT.low) <= 0) return 'sticks';
   if (clearance(layers, HEAT.high) <= 0) return 'may-stick';

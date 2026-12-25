@@ -14,6 +14,8 @@ export const CATALOG: Record<GlazeId, Glaze> = {
   cobalt: { raw: '#b5a3b8', fired: '#1f429c', fluidity: 1 },
   tenmoku: { raw: '#a4705c', fired: '#3b1d13', fluidity: 1.1 },
   honey: { raw: '#d9bd90', fired: '#cf8a22', fluidity: 1.5 },
+  turquoise: { raw: '#bcd0c8', fired: '#2aa5a0', fluidity: 1.2 },
+  copper: { raw: '#b9b3a4', fired: '#9c1f26', fluidity: 1.3 },
 };
 
 /** Overlapping glazes melt together into a third colour. Listed in the order of `GLAZES`. */
@@ -28,6 +30,17 @@ const TOGETHER: Record<string, string> = {
   'cobalt+tenmoku': '#2d2a5c',
   'cobalt+honey': '#4d6d3c',
   'tenmoku+honey': '#8f3f14',
+  'snow+turquoise': '#9adbd3',
+  'celadon+turquoise': '#4fae93',
+  'cobalt+turquoise': '#1d6fa8',
+  'tenmoku+turquoise': '#2f5a4e',
+  'honey+turquoise': '#7fa04a',
+  'snow+copper': '#e3a3a0',
+  'celadon+copper': '#8a6a62',
+  'cobalt+copper': '#5a2470',
+  'tenmoku+copper': '#5e1714',
+  'honey+copper': '#c4501f',
+  'turquoise+copper': '#6b4a78',
 };
 
 export function meltedColor(a: GlazeId, b: GlazeId): string {

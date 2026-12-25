@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { Coat } from '../glaze/layers';
+import type { BrushSize } from '../glaze/strokes';
 
 /** Room that the buttons take at each edge of the screen, in pixels. The camera keeps the pot clear of them. */
 export interface Insets {
@@ -18,6 +19,9 @@ export interface Dipping {
 
 interface ViewState extends Insets {
   dipping: Dipping | null;
+  brush: BrushSize;
+  /** The banding wheel turns by itself. */
+  isSpinning: boolean;
   setDipping: (dipping: Dipping | null) => void;
   setInsets: (insets: Insets) => void;
 }
@@ -28,6 +32,8 @@ export const useViewStore = create<ViewState>()((set, get) => ({
   left: 0,
   right: 0,
   dipping: null,
+  brush: 'broad',
+  isSpinning: false,
   setDipping: (dipping) => {
     const now = get().dipping;
     if (now?.covered !== dipping?.covered || now?.coat !== dipping?.coat) set({ dipping });

@@ -15,7 +15,7 @@ export function usePotGeometry(clay: Clay) {
 
 export function usePotMaterial() {
   const look = useMemo(createPotMaterial, []);
-  useEffect(() => () => look.material.dispose(), [look]);
+  useEffect(() => () => look.dispose(), [look]);
   return look;
 }
 

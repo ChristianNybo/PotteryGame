@@ -13,11 +13,11 @@ const BADGES = {
 } as const;
 type Badge = keyof typeof BADGES;
 
-export function badgeOf({ stage, moisture, damage, dips, place }: Piece): Badge {
+export function badgeOf({ stage, moisture, damage, dips, strokes, place }: Piece): Badge {
   if (place) return 'kiln';
   if (damage?.kind === 'crack') return 'broken';
   if (stage === 'finished') return 'sell';
-  if (stage === 'bisque') return dips.length > 0 ? 'ready' : 'glaze';
+  if (stage === 'bisque') return dips.length + strokes.length > 0 ? 'ready' : 'glaze';
   return moisture > 0 ? 'drying' : 'ready';
 }
 

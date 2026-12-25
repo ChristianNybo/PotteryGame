@@ -37,11 +37,12 @@ function fire(kiln: Kiln, shelf: Piece[], piece: Loaded, random: () => number): 
   return { ...piece, stage: 'finished', heat, scorch, damage, place: null };
 }
 
-/** The kiln fires and clay dries. */
-export function passNight(shelf: Piece[], kiln: Kiln, random: () => number): Night {
+/** The kilns fire and clay dries. */
+export function passNight(shelf: Piece[], kilns: Kiln[], random: () => number): Night {
   const night: Night = { shelf: [], firings: [], cracked: [], dried: [] };
   for (const piece of shelf) {
-    if (isLoaded(piece)) {
+    const kiln = kilns.find(({ id }) => id === piece.place?.kiln);
+    if (kiln && isLoaded(piece)) {
       const after = fire(kiln, shelf, piece, random);
       night.firings.push({ before: piece, after });
       if (after) night.shelf.push(after);
