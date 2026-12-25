@@ -31,6 +31,8 @@ export const copyClay = ({ radius, height, volume, floor }: Clay): Clay => ({
 });
 
 export const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+/** All the clay in a pot, in cubic centimetres. */
+export const volumeOf = (clay: Clay) => sum(clay.volume) + clay.floor;
 export const heightOf = (clay: Clay) => sum(clay.height);
 
 /** Inner radius of a ring. Follows from the clay in it. */

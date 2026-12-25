@@ -10,6 +10,8 @@ export interface Measures {
   thinnest: number;
   average: number;
   evenness: Evenness;
+  /** How much the thickness varies. 0 is the same everywhere. */
+  spread: number;
 }
 
 export function measure(clay: Clay): Measures {
@@ -23,6 +25,7 @@ export function measure(clay: Clay): Measures {
     width: 2 * Math.max(...clay.radius),
     thinnest: Math.min(...thickness),
     average,
+    spread,
     evenness: spread < 0.15 ? 'even' : spread < 0.3 ? 'fair' : 'uneven',
   };
 }

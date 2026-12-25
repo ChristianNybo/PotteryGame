@@ -83,6 +83,14 @@ body {
     @apply pointer-events-auto flex w-full max-w-md flex-col gap-3 rounded-3xl bg-[#fffaf2] p-4 shadow-lg;
   }
 
+  .status {
+    @apply flex min-h-12 flex-col justify-center rounded-2xl bg-[#fffaf2]/88 px-3 text-center text-sm leading-tight shadow-sm tabular-nums;
+  }
+
+  .choice {
+    @apply flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center rounded-2xl bg-stone-100 px-1 text-sm font-bold aria-pressed:bg-[#ecd9c0] aria-pressed:outline-2 aria-pressed:outline-[#9a4a26];
+  }
+
   .toolbar {
     @apply pointer-events-auto flex w-full max-w-md gap-1.5 rounded-3xl bg-[#fffaf2]/92 p-1.5 shadow-lg;
   }
@@ -96,7 +104,7 @@ body {
   }
 
   .secondary {
-    @apply min-h-14 flex-1 rounded-2xl bg-stone-200 px-3 font-bold text-stone-800 active:scale-95;
+    @apply min-h-14 flex-1 rounded-2xl bg-stone-200 px-3 font-bold text-stone-800 active:scale-95 disabled:text-stone-500;
   }
 
   .danger {
@@ -114,6 +122,25 @@ body {
   background: #fffaf2;
   color: #2b211a;
   box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.25);
+}
+
+.night {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  background: #14100f;
+  animation: night 1.3s ease-in-out both;
+}
+
+@keyframes night {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  40%,
+  60% {
+    opacity: 1;
+  }
 }
 
 .sheet::backdrop {
@@ -158,6 +185,12 @@ body {
     align-items: flex-start;
   }
 
+  .hud[data-view='shelf'] .hud-top {
+    flex: 1;
+    flex-direction: row;
+    height: fit-content;
+  }
+
   .hud-bottom {
     width: calc(12.5rem + env(safe-area-inset-right));
     justify-content: flex-end;
@@ -189,11 +222,62 @@ body {
     padding: 0.75rem;
   }
 
-  .card > .flex {
+  .card > .buttons {
     flex-direction: column;
   }
 
+  .methods {
+    flex-direction: column;
+  }
+
+  .methods .choice {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    justify-items: start;
+    padding-inline: 0.625rem;
+  }
+
+  .methods .choice > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .hud-bottom > .chip:has(+ .card .methods) {
+    display: none;
+  }
+
+  .card > .swatches {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .swatches span:last-child {
+    display: none;
+  }
+
+  .card {
+    max-height: calc(100dvh - 1.5rem);
+    overflow: hidden auto;
+  }
+
   .card button {
-    min-height: 3rem;
+    flex-shrink: 0;
+    min-height: 2.75rem;
+  }
+}
+
+/* The result appears after the glow, so the colours are the first thing to see. */
+.appear {
+  animation: appear 0.5s 2s ease-out backwards;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appear {
+    animation: none;
   }
 }

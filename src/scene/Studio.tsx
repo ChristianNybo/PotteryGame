@@ -1,18 +1,34 @@
 import { Environment, Lightformer } from '@react-three/drei';
-import { useMemo } from 'react';
-import { SHELF_X } from './framing';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useMemo, useRef } from 'react';
+import type { DirectionalLight } from 'three';
+import { useGameStore } from '../state/gameStore';
+import type { View } from '../types';
+import { GLAZE_X, KILN_X } from './framing';
 import { plaster, woodGrain } from './textures';
 
 const WALL_Z = -46;
+/** Where the sunlight casts shadows. The shelf has painted ones. */
+const LIT: Record<View, number> = { wheel: 0, shelf: 0, glaze: GLAZE_X, kiln: KILN_X };
 
 /** The room around the wheel, with soft light from a window on the left. */
 export function Studio() {
   const [wall, table] = useMemo(() => {
     const textures = [plaster(), woodGrain()] as const;
-    textures[0].repeat.set(8, 4);
+    textures[0].repeat.set(11, 4);
     textures[1].repeat.set(4, 3);
     return textures;
   }, []);
+  const light = useRef<DirectionalLight>(null);
+  const scene = useThree((state) => state.scene);
+  useFrame(() => {
+    const sun = light.current;
+    if (!sun) return;
+    const x = LIT[useGameStore.getState().view];
+    if (!sun.target.parent) scene.add(sun.target);
+    sun.position.x = x - 45;
+    sun.target.position.x = x;
+  });
   return (
     <>
       {/* Drawn once, from shapes instead of a photo, so nothing has to be downloaded. */}
@@ -23,6 +39,7 @@ export function Studio() {
         <Lightformer intensity={1} color="#fff0d8" position={[0, 8, 0]} rotation-x={Math.PI / 2} scale={[8, 8, 1]} />
       </Environment>
       <directionalLight
+        ref={light}
         position={[-45, 75, 60]}
         color="#ffe9c9"
         intensity={2.1}
@@ -37,8 +54,8 @@ export function Studio() {
         shadow-normalBias={0.12}
       />
 
-      <mesh position={[SHELF_X / 2, 40, WALL_Z]} receiveShadow>
-        <planeGeometry args={[700, 360]} />
+      <mesh position={[80, 40, WALL_Z]} receiveShadow>
+        <planeGeometry args={[1000, 360]} />
         <meshStandardMaterial map={wall} color="#e6d3ba" roughness={1} />
       </mesh>
       <mesh position={[0, -8, 0]} receiveShadow>

@@ -2,6 +2,8 @@ import { Canvas } from '@react-three/fiber';
 import { useGameStore } from '../state/gameStore';
 import { CameraRig } from './CameraRig';
 import { CAMERA_FOV } from './framing';
+import { GlazeStation } from './GlazeStation';
+import { KilnOpening } from './KilnOpening';
 import { Shelf } from './Shelf';
 import { Studio } from './Studio';
 import { Wheel } from './Wheel';
@@ -17,13 +19,15 @@ export function Scene() {
         shadows="percentage"
         dpr={[1, isSmallOrTouch ? 1.75 : 2]}
         camera={{ fov: CAMERA_FOV, near: 5, far: 1500 }}
-        onPointerMissed={() => selectPiece(null)}
+        onPointerMissed={() => useGameStore.getState().view === 'shelf' && selectPiece(null)}
       >
         <color attach="background" args={['#d9c7ae']} />
         <CameraRig />
         <Studio />
         <Wheel />
         <Shelf />
+        <GlazeStation />
+        <KilnOpening />
       </Canvas>
     </div>
   );

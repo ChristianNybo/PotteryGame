@@ -1,8 +1,9 @@
 import { measure } from '../clay/measure';
+import { BAG } from '../economy/prices';
 import { strings } from '../i18n/en';
 import { THICKNESS_COLORS } from '../scene/potGeometry';
 import { sfx } from '../services/sfx';
-import { SHELF_SPACE, useGameStore } from '../state/gameStore';
+import { SHELF_SPACE, spendable, useGameStore } from '../state/gameStore';
 import type { Tool } from '../types';
 import { CutawayIcon, ShapeIcon, SmoothIcon } from './icons';
 
@@ -25,7 +26,7 @@ function Status() {
     );
   }
   if (tool === 'smooth') return <p className="chip">{strings.smoothHint}</p>;
-  if (!isShaped) return <p className="chip">{strings.hint}</p>;
+  if (!isShaped || !clay) return <p className="chip">{strings.hint}</p>;
   const { height, width, thinnest } = measure(clay);
   return (
     <p className="chip tabular-nums">
@@ -48,7 +49,22 @@ function Legend() {
   );
 }
 
+/** Shown when the bag is empty. */
+function NoClay() {
+  const canPay = useGameStore((state) => spendable(state) >= BAG.price);
+  const buyClay = useGameStore((state) => state.buyClay);
+  return (
+    <div role="status" className="card">
+      <p>{strings.noClay}</p>
+      <button type="button" disabled={!canPay} onClick={() => buyClay() && sfx.slap()} className="primary">
+        {strings.buyClay(BAG.clay, BAG.price)}
+      </button>
+    </div>
+  );
+}
+
 export function WheelControls() {
+  const hasClay = useGameStore((state) => state.clay !== null);
   const tool = useGameStore((state) => state.tool);
   const setTool = useGameStore((state) => state.setTool);
   const isCutaway = useGameStore((state) => state.isCutaway);
@@ -60,6 +76,7 @@ export function WheelControls() {
   const startLump = useGameStore((state) => state.startLump);
   const keepPot = useGameStore((state) => state.keepPot);
 
+  if (!hasClay) return <NoClay />;
   if (collapse) {
     return (
       <div role="status" className="card">

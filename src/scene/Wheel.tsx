@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Group, Mesh } from 'three';
-import { copyClay, heightOf, ringMiddles } from '../clay/clay';
+import { copyClay, createClay, heightOf, ringMiddles } from '../clay/clay';
 import { WOBBLE_FROM } from '../clay/strength';
 import { createThrowing } from '../clay/throwing';
 import { sfx, unlockSfx } from '../services/sfx';
@@ -11,6 +11,7 @@ import { createPotGeometry, createSectionGeometry, updatePotGeometry, updateSect
 import { clayColor, clayRidges, plateSurface } from './textures';
 import { useFinger } from './useFinger';
 
+const NOTHING = createClay('small');
 /** Turns per second. */
 const SPEED = 1.5;
 /** Longest step, so the clay does not jump after a pause. */
@@ -18,7 +19,9 @@ const LONGEST_FRAME = 1 / 15;
 
 /** The turning wheel and the pot that is being shaped on it. */
 export function Wheel() {
-  const clay = useGameStore((state) => state.clay);
+  const lump = useGameStore((state) => state.clay);
+  // Without clay the wheel turns empty, around a lump that is not shown.
+  const clay = lump ?? NOTHING;
   const isActive = useGameStore((state) => state.view === 'wheel');
   const isCutaway = useGameStore((state) => state.isCutaway && !state.collapse);
   const potMesh = useRef<Mesh>(null);
@@ -51,7 +54,7 @@ export function Wheel() {
     const { step, state } = throwing.current!;
     const { tool, saveShape, fold, setWarning } = useGameStore.getState();
     const seconds = Math.min(elapsed, LONGEST_FRAME);
-    const pressed = isActive ? finger.current.pressed : null;
+    const pressed = isActive && lump ? finger.current.pressed : null;
 
     const hasFolded = step(seconds, pressed, tool);
     if (hasFolded) {
@@ -95,7 +98,7 @@ export function Wheel() {
 
   return (
     <group>
-      <group ref={holder}>
+      <group ref={holder} visible={lump !== null}>
         <mesh ref={potMesh} geometry={pot} castShadow receiveShadow frustumCulled={false}>
           <meshPhysicalMaterial
             vertexColors

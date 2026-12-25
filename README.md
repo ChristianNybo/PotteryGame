@@ -6,7 +6,7 @@ A cosy 3D pottery studio in the browser. Shape clay by hand, on the wheel or in 
 
 **Core loop:** shape → dry → bisque fire → glaze → glaze fire → sell → buy equipment.
 
-**Status:** [Milestone 1](#roadmap), the wheel, is built and needs to be played on real phones before Milestone 2 starts.
+**Status:** [Milestones 1 and 2](#roadmap) are built: the wheel, and the full loop from clay to a sold pot. Milestone 3, the studio, comes next.
 
 ## Getting Started
 
@@ -35,10 +35,26 @@ Every push to `main` is tested and deployed to GitHub Pages. This needs *Setting
 - [ ] *Cutaway* shows thin places in orange and thick ones in blue, also while shaping.
 - [ ] No button is cut off by the notch, address bar or home bar.
 
+**Drying and firing**
+- [ ] A pot on the shelf offers three ways to dry, each with the number of nights and the risk. An uneven pot is riskier than an even one.
+- [ ] Clay gets lighter as it dries, and a covered pot stands under plastic. A cracked pot shows the crack, and the morning message says why.
+- [ ] Only pots that are no longer wet can be fired, with a warning if they are still damp.
+- [ ] The kiln takes four pieces a night. The cheapest is free, and the rest is paid when the day ends.
+- [ ] *End day* opens the kiln piece by piece. Colours change from chalky to fired, and the text explains the result.
+
+**Glazing**
+- [ ] Dragging down lowers the pot into the glaze, dragging sideways tilts it, and letting go lifts it out.
+- [ ] A longer dip gives a thicker layer. Overlapping dips give a third colour after firing.
+- [ ] The text warns before glaze reaches the foot, and the kiln keeps that promise. *Wipe foot* and *Wash off* work.
+
+**Money and clay**
+- [ ] The price shows what raised and lowered it, and *Sell* pays exactly that.
+- [ ] Clay is used up by new lumps, comes back from recycled pots, and can be bought. With no clay and no money, some is found the next morning.
+
 **Shelf**
 - [ ] *Keep* moves the pot to the shelf and puts a new lump of the same size on the wheel.
 - [ ] Tapping a pot shows its size. *Reshape* swaps it with the pot on the wheel, and *Recycle* asks first.
-- [ ] Closing and reopening the game brings back the shelf and the pot on the wheel.
+- [ ] Closing and reopening the game brings back the day, the money, the shelf and the pot on the wheel.
 
 ## Agreed Decisions
 
@@ -108,7 +124,7 @@ A glaze that runs without reaching the shelf can look beautiful. Happy accidents
 
 ## Glazing
 
-- **Dipping:** choose the depth, angle and time. Quick and even. A second dip that overlaps the first gives a third colour.
+- **Dipping:** hold the pot upside down and lower it into the bucket, which sets the depth, angle and time. Quick and even. A second dip that overlaps the first gives a third colour.
 - **Brushing:** paint directly on the turning piece. Slow and detailed, for patterns and higher prices.
 - Both can be combined, such as a dipped base with a brushed band.
 - Test tiles show how a glaze or a combination looks after firing.
@@ -171,8 +187,6 @@ src/
 ### Data model (starting point)
 
 ```ts
-export type Method = 'wheel' | 'hand' | 'cast';
-export type Stage = 'wet' | 'leather-hard' | 'bone-dry' | 'bisque' | 'glazed' | 'finished';
 export type DryingMethod = 'covered' | 'shelf' | 'warm';
 
 /**
@@ -187,31 +201,31 @@ export interface Clay {
   floor: number;
 }
 
-export type GlazeLayer =
-  | { kind: 'dip'; glaze: string; depth: number; angle: number; seconds: number }
-  /** Points are angle and height on the surface, both from 0 to 1. */
-  | { kind: 'brush'; glaze: string; width: number; points: [number, number][] };
+/** One dip, with the pot held upside down. The depth is measured from the rim. */
+export interface Dip {
+  glaze: GlazeId;
+  depth: number;
+  angle: number;
+  seconds: number;
+}
 
 export interface Piece {
   id: number;
-  method: Method;
-  stage: Stage;
   clay: Clay;
-  /** Deviations from round, for hand-built pieces. */
-  irregularity?: number[];
-  glazes: GlazeLayer[];
-  flaws: string[];
-}
-
-export interface SaveState {
-  schemaVersion: 1;
-  day: number;
-  money: number;
-  pieces: Piece[];
+  stage: 'raw' | 'bisque' | 'finished';
+  /** 1 is freshly thrown and 0 is bone dry. */
+  moisture: number;
+  drying: DryingMethod;
+  dips: Dip[];
+  isFootWiped: boolean;
+  /** How hot this place in the kiln was. More heat makes glaze run farther. */
+  heat: number;
+  damage: Damage | null;
+  isInKiln: boolean;
 }
 ```
 
-- Glaze is saved as layers and strokes instead of images, because browser storage is small. The texture is drawn again from them when needed.
+- Glaze is saved as dips, and later strokes, instead of images, because browser storage is small. The graphics card draws the glaze straight from them, so its edge is always sharp.
 - Saves have a version number from the start, and damaged entries are skipped instead of losing the whole save.
 
 ### Phone requirements

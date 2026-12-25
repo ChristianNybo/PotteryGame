@@ -11,7 +11,7 @@ const SEGMENTS = 72;
 export interface Outline {
   radius: Float32Array;
   y: Float32Array;
-  /** Position in the clay itself, so that the texture stretches with it. */
+  /** Position in the clay itself, so that the texture stretches with it. Above 1 on the inside. */
   v: Float32Array;
 }
 
@@ -43,9 +43,9 @@ export function outlineOf(clay: Clay): Outline {
 
   const floor = floorThickness(clay);
   const firstAbove = Math.max(middles.findIndex((middle) => middle > floor), 0);
-  for (let i = last; i >= 0; i--) add(innerRadius(clay, Math.max(i, firstAbove)), Math.max(middles[i]!, floor), (i + 0.5) / RINGS);
-  add(innerRadius(clay, firstAbove) * 0.9, floor, 0);
-  add(0, floor, 0);
+  for (let i = last; i >= 0; i--) add(innerRadius(clay, Math.max(i, firstAbove)), Math.max(middles[i]!, floor), 2 - (i + 0.5) / RINGS);
+  add(innerRadius(clay, firstAbove) * 0.9, floor, 2);
+  add(0, floor, 2);
   return { radius, y, v };
 }
 

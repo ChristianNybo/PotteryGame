@@ -45,7 +45,8 @@ export function useFinger(isActive: boolean, pot: RefObject<Mesh | null>) {
       raycaster.setFromCamera(pointer, camera);
     };
     const touched = (x: number, y: number): Vector3 | null => {
-      if (!pot.current) return null;
+      // Hidden while there is no clay.
+      if (!pot.current?.parent?.visible) return null;
       aim(x, y);
       return raycaster.intersectObject(pot.current, false)[0]?.point ?? null;
     };

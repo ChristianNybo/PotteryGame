@@ -48,6 +48,13 @@ export const sfx = {
       { from: 587, length: 0.22, type: 'triangle' },
       { from: 880, at: 0.1, length: 0.4, type: 'triangle' },
     ]),
+  dip: () =>
+    play([
+      { from: 260, to: 520, length: 0.12, volume: 0.12 },
+      { from: 330, to: 640, at: 0.09, length: 0.12, volume: 0.08 },
+    ]),
+  sell: () => play([988, 1319].map((from, i) => ({ from, at: i * 0.08, length: 0.3, volume: 0.1, type: 'square' as const }))),
+  night: () => play([440, 349, 262].map((from, i) => ({ from, at: i * 0.22, length: 0.5, volume: 0.1 }))),
   collapse: () =>
     play([
       { from: 210, to: 60, length: 0.5, volume: 0.25 },

@@ -1,8 +1,15 @@
+import type { Risk } from '../clay/drying';
 import type { Evenness, ShapeName } from '../clay/measure';
-import type { ClaySize, Tool, Weakness } from '../types';
+import type { PriceReason } from '../economy/prices';
+import type { Coat, Outlook } from '../glaze/layers';
+import type { ClaySize, DryingMethod, GlazeId, Tool, Weakness } from '../types';
 
 const cm = (value: number, digits = 1) => `${value.toFixed(digits)} cm`;
 const mm = (value: number) => `${Math.round(value * 10)} mm`;
+const coins = (amount: number) => (amount === 1 ? '1 coin' : `${amount} coins`);
+const nights = (count: number) => (count === 1 ? '1 night' : `${count} nights`);
+/** One cubic centimetre of clay weighs about two grams. */
+const kilos = (volume: number) => `${((volume * 2) / 1000).toFixed(1)} kg`;
 
 const tools: Record<Tool, string> = { shape: 'Shape', smooth: 'Smooth' };
 const sizes: Record<ClaySize, { name: string; about: string }> = {
@@ -27,6 +34,37 @@ const shapes: Record<ShapeName, string> = {
   vase: 'Vase',
   bottle: 'Bottle',
 };
+const methods: Record<DryingMethod, string> = { covered: 'Covered', shelf: 'Open shelf', warm: 'By the kiln' };
+const risks: Record<Risk, string> = { safe: 'Safe', risky: 'May crack', likely: 'Likely to crack' };
+const glazes: Record<GlazeId, string> = {
+  snow: 'Snow',
+  celadon: 'Celadon',
+  cobalt: 'Cobalt',
+  tenmoku: 'Tenmoku',
+  honey: 'Honey',
+};
+const coats: Record<Coat, string> = { thin: 'Thin layer', good: 'Good layer', thick: 'Thick layer, will run' };
+const outlooks: Record<Outlook, string> = {
+  bare: 'Drag down to dip the rim into the glaze, and hold it there. Drag sideways to tilt.',
+  'covers-foot': 'Glaze on the foot will stick to the kiln shelf. Wipe the foot.',
+  sticks: 'The glaze is too thick near the foot. It will run down and stick.',
+  'may-stick': 'The glaze will run, and may reach the foot and stick.',
+  runs: 'The glaze will run a little, but should stay clear of the foot.',
+  patchy: 'The layer is thin. It will come out pale and patchy.',
+  good: 'Looks good. Ready for the kiln.',
+};
+const reasons: Record<PriceReason, string> = {
+  size: 'Size',
+  unglazed: 'No glaze',
+  even: 'Even walls',
+  uneven: 'Uneven walls',
+  light: 'Light',
+  heavy: 'Heavy',
+  colours: 'Several colours',
+  runs: 'Lively runs',
+  patchy: 'Patchy glaze',
+  stuck: 'Broken foot',
+};
 
 /** All text in the game. */
 export const strings = {
@@ -34,10 +72,15 @@ export const strings = {
   tools,
   cutaway: 'Cutaway',
   keep: 'Keep',
-  shelfFull: 'The shelf is full',
+  shelfFull: 'Shelf full',
   newClay: 'New clay',
-  newClayNote: 'This replaces the pot on the wheel. Its clay is recycled.',
+  clay: 'Clay',
+  newClayNote: 'This replaces the pot on the wheel. Its clay goes back in the bag.',
   sizes,
+  weight: kilos,
+  clayLeft: (volume: number) => `${kilos(volume)} left in the bag`,
+  buyClay: (volume: number, price: number) => `Buy ${kilos(volume)} for ${coins(price)}`,
+  noClay: 'You are out of clay. Buy more, or recycle an unfired pot.',
   hint: 'Drag the clay up to pull it higher, or sideways to widen or narrow it. Drag beside it to tilt the view.',
   smoothHint: 'Hold and move slowly along the wall to even it out.',
   size: (height: number, width: number) => `${cm(height)} tall · ${cm(width)} wide`,
@@ -48,13 +91,71 @@ export const strings = {
   collapsed: 'The pot collapsed',
   collapses,
   startAgain: 'Start again',
+  day: (day: number) => `Day ${day}`,
+  coins,
   shelf: (count: number, space: number) => `Shelf ${count}/${space}`,
-  backToWheel: 'Back to the wheel',
+  backToWheel: 'Wheel',
+  endDay: 'End day',
+  kilnTonight: (load: number, space: number, cost: number) =>
+    `Tonight's kiln ${load}/${space} · ${cost === 0 ? 'free' : coins(cost)}`,
   emptyShelf: 'Pots that you keep will stand here.',
-  chooseHint: 'Tap a pot to look closer.',
+  chooseHint: 'Tap a pot to see what it needs.',
   shapes,
+  stages: {
+    wet: 'Wet',
+    leather: 'Leather-hard',
+    dry: 'Bone dry',
+    bisque: 'Fired once',
+    glazed: 'Glazed, not fired',
+    finished: 'Finished',
+    cracked: 'Cracked',
+  },
+  dryingTitle: 'How should it dry?',
+  methods,
+  nights,
+  risks,
+  crackAdvice: 'Thin and thick places shrink at different speeds. Slower drying is safer.',
+  crackedNote: 'The wall cracked where thin clay meets thick. It can only be recycled.',
+  bisqueFire: 'Fire tonight',
+  glazeFire: 'Glaze fire tonight',
+  inKiln: 'Take out of the kiln',
+  kilnFull: 'Kiln full',
+  tooExpensive: 'Too expensive',
+  fee: (fee: number) => (fee === 0 ? 'Free' : coins(fee)),
+  dampWarning: 'Still damp inside, so it will probably burst if you fire it tonight.',
+  glaze: 'Glaze',
+  changeGlaze: 'Change glaze',
+  glazes,
+  coats,
+  covered: (share: number) => `${Math.round(share * 100)}% covered`,
+  outlooks,
+  wipeFoot: 'Wipe foot',
+  washOff: 'Wash off',
+  done: 'Done',
+  mostDips: 'It cannot hold more glaze. Wash it off to start over.',
+  reasons,
+  sell: (price: number) => `Sell for ${coins(price)}`,
   reshape: 'Reshape',
   recycle: 'Recycle',
+  throwAway: 'Throw away',
   recycleQuestion: 'Turn this pot back into clay?',
+  throwAwayQuestion: 'Fired clay cannot be used again. Throw it away?',
   cancel: 'Cancel',
+  kilnOpened: (left: number) => (left > 1 ? `From the kiln · ${left - 1} more` : 'From the kiln'),
+  results: {
+    burst: { title: 'It burst', text: 'There was still water in the clay, and it turned to steam. Wait until a pot is bone dry.' },
+    bisque: { title: 'Fired once', text: 'Hard and porous, and ready for glaze.' },
+    stuck: { title: 'It stuck to the shelf', text: 'Glaze reached the foot and broke it off. Dip less deep, hold it shorter, or wipe the foot.' },
+    patchy: { title: 'Pale and patchy', text: 'The layer was too thin. Hold the pot in the glaze a little longer.' },
+    runs: { title: 'Lively runs', text: 'The glaze ran and stopped in time. Customers like that.' },
+    good: { title: 'A clean firing', text: 'The glaze melted just as it should.' },
+  },
+  next: 'Next',
+  toShelf: 'To the shelf',
+  morning: (day: number) => `Morning of day ${day}`,
+  crackedNews: (name: string, method: DryingMethod, how: Evenness) =>
+    `${name} cracked. ${evenness[how]} dried too fast (${methods[method].toLowerCase()}).`,
+  driedNews: (name: string) => `${name} is bone dry and ready to fire.`,
+  foundClay: 'You had no clay and no money, so you dug up some clay by the river.',
+  goodMorning: 'To work',
 };

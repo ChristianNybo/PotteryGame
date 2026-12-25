@@ -52,3 +52,9 @@ export const BackIcon = () => (
     <path d="M10 5 3 12l7 7M3 12h18" />
   </svg>
 );
+
+export const MoonIcon = () => (
+  <svg {...props}>
+    <path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z" />
+  </svg>
+);
