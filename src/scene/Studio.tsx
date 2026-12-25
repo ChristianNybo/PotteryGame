@@ -9,7 +9,7 @@ import { plaster, woodGrain } from './textures';
 
 const WALL_Z = -46;
 /** Where the sunlight casts shadows. The shelf has painted ones. */
-const LIT: Record<View, number> = { wheel: 0, shelf: 0, glaze: GLAZE_X, kiln: LOADING_X, opening: KILN_X };
+const LIT: Record<View, number> = { wheel: 0, shelf: 0, glaze: GLAZE_X, kiln: LOADING_X, opening: KILN_X, casting: GLAZE_X };
 
 /** The room around the wheel, with soft light from a window on the left. */
 export function Studio() {

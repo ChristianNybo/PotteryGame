@@ -36,6 +36,8 @@ export type PriceReason =
   | 'unglazed'
   | 'even'
   | 'uneven'
+  | 'copy'
+  | 'seam'
   | 'handbuilt'
   | 'light'
   | 'heavy'
@@ -71,8 +73,10 @@ export function priceOf(piece: Piece, market?: Market): Price {
 
   if (evenness === 'even') add('even', 0.2);
   if (evenness === 'uneven') add('uneven', -0.2);
+  if (piece.mouldParts > 0) add('copy', -0.35);
+  if (piece.mouldParts === 2) add('seam', -0.1);
   // Customers like that no two are the same.
-  if (isHandBuilt(clay)) add('handbuilt', 0.25);
+  if (isHandBuilt(clay) && piece.mouldParts === 0) add('handbuilt', 0.25);
   if (average <= 0.7) add('light', 0.15);
   if (average > 1.1) add('heavy', -0.25);
   if (stage !== 'finished') {

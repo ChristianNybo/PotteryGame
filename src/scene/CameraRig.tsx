@@ -11,6 +11,7 @@ import { useViewStore } from '../state/viewStore';
 import type { View } from '../types';
 import { CAMERA_FOV, frame, GLAZE_X, KILN_X, LOADING_X, shelfLayout, SHELF_X, type Shot, type Subject } from './framing';
 import { live } from './live';
+import { blockRadius, PLASTER_BASE } from './mouldGeometry';
 
 /** Room for the smallest pots to grow without the camera moving much. */
 const LEAST_HEIGHT = 12;
@@ -28,6 +29,16 @@ function subjectOf(view: View, screenWidth: number, screenHeight: number): Subje
       return { x: GLAZE_X, y: size.height / 2 - 0.5, z: 0, width: size.width + 9, height: size.height + size.width * 0.25 + 5, tilt: 0.24 };
     }
     return { x: GLAZE_X, y: size.height / 2 - 1.5, z: 0, width: size.width + 15, height: size.height + 23, tilt: 0.36 };
+  }
+  if (view === 'casting') {
+    const { moulds, mouldId } = useGameStore.getState();
+    const mould = moulds.find(({ id }) => id === mouldId);
+    const [tall, wide] = mould ? [heightOf(mould.clay) + PLASTER_BASE, blockRadius(mould.clay) * 2] : [12, 16];
+    const { phase } = useViewStore.getState().casting;
+    // From above while it fills, to see into the mould, and lower down to look at the new pot.
+    const isOpen = phase === 'opened' || phase === 'torn';
+    const tilt = isOpen ? 0.36 : 0.8;
+    return { x: GLAZE_X, y: tall / 2, z: 0, width: isOpen ? wide * 1.7 : wide + 7, height: tall * Math.cos(tilt) + wide * Math.sin(tilt) + 6, tilt };
   }
   if (view === 'kiln') {
     const { level } = useGameStore.getState();

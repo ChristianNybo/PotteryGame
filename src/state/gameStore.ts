@@ -1,14 +1,15 @@
 import { create } from 'zustand';
+import { CAST_MOISTURE, castOf, CASTS_A_DAY, isOriginal, judgeWall, MOST_MOULDS, MOULD_LIFE, mouldProblem, partsFor, PLASTER, THICKEST_CAST } from '../clay/casting';
 import { createClay, LUMPS, volumeOf } from '../clay/clay';
 import { createHandClay } from '../clay/sides';
 import { isSoft } from '../clay/drying';
 import { passNight, type Firing, type Night } from '../economy/night';
-import { fameOf, FIRST_DEMAND, nextDemand, rememberSale, venueFor, type Market } from '../economy/market';
+import { COPY_FAME, fameOf, FIRST_DEMAND, nextDemand, rememberSale, venueFor, type Market } from '../economy/market';
 import { BAG, FOUND_CLAY, kilnCost, priceOf, START_CLAY, START_MONEY } from '../economy/prices';
 import { glazesOf, SHOP, shelfSpace } from '../economy/shop';
 import { MAX_DIPS } from '../glaze/layers';
 import { addShelf, findPlace, fitPosts, inKiln, isLoaded, levelCount, onLevel, programFor, shortestPosts, slideTo, spareHeight } from '../kiln/loading';
-import { CLAY_SIZES, type Clay, type ClaySize, type Dip, type DryingMethod, type GlazeId, type ItemId, type Kiln, type KilnId, type Piece, type Program, type Stroke, type Technique, type Tool, type View, type Weakness } from '../types';
+import { CLAY_SIZES, type Clay, type ClaySize, type Dip, type DryingMethod, type GlazeId, type ItemId, type Kiln, type KilnId, type Mould, type Piece, type Program, type Stroke, type Technique, type Tool, type View, type Weakness } from '../types';
 
 export interface News extends Pick<Night, 'cracked' | 'dried'> {
   hasFoundClay: boolean;
@@ -54,6 +55,9 @@ export interface GameState extends Market {
   refusal: Refusal | null;
   glaze: GlazeId;
   glazing: 'dip' | 'brush';
+  moulds: Mould[];
+  /** The mould on the casting table. */
+  mouldId: number | null;
   /** Pieces from last night's kiln that have not been looked at yet. */
   firings: Firing[];
   news: News | null;
@@ -98,6 +102,13 @@ export interface GameState extends Market {
   addDip: (id: number, dip: Dip) => void;
   wipeFoot: (id: number) => void;
   washOff: (id: number) => void;
+  /** Makes a mould of a pot, which is kept. Returns false if that is not possible. */
+  makeMould: (id: number) => boolean;
+  openCasting: () => void;
+  chooseMould: (id: number) => void;
+  discardMould: (id: number) => void;
+  /** Opens the mould on the table. Returns true if a pot came out in one piece. */
+  openMould: (thickness: number) => boolean;
   /** Returns the price, or 0 if the piece cannot be sold. */
   sellPiece: (id: number) => number;
   buyClay: () => boolean;
@@ -115,6 +126,22 @@ export const canBuy = (state: GameState, item: ItemId) => {
   const { price, after } = SHOP[item];
   return !state.owned.includes(item) && spendable(state) >= price && (!after || state.owned.includes(after));
 };
+export const canMakeMould = (state: GameState, piece: Piece) =>
+  state.owned.includes('casting') &&
+  isOriginal(piece) &&
+  mouldProblem(piece) === null &&
+  state.moulds.length < MOST_MOULDS &&
+  spendable(state) >= PLASTER[partsFor(piece.clay)];
+
+export type CastRefusal = 'mould' | 'shelf' | 'soaked' | 'clay';
+/** Why nothing can be cast right now, or null if it can. */
+export function castRefusal({ moulds, mouldId, shelf, owned, clayStock }: GameState): CastRefusal | null {
+  const mould = moulds.find(({ id }) => id === mouldId);
+  if (!mould || mould.left === 0) return 'mould';
+  if (shelf.length >= shelfSpace(owned)) return 'shelf';
+  if (mould.soaked >= CASTS_A_DAY) return 'soaked';
+  return volumeOf(castOf(mould, THICKEST_CAST)) > clayStock ? 'clay' : null;
+}
 export const kilnLoad = (shelf: Piece[]) => shelf.filter(isLoaded).length;
 
 export const isGlazed = ({ dips, strokes }: Pick<Piece, 'dips' | 'strokes'>) => dips.length + strokes.length > 0;
@@ -123,10 +150,11 @@ export const canFire = (piece: Piece) =>
   !piece.damage && (piece.stage === 'raw' ? !isSoft(piece) : piece.stage === 'bisque' && isGlazed(piece));
 export const canSell = ({ stage, place }: Piece) => stage !== 'raw' && !place;
 
-const nextId = (shelf: Piece[]) => Math.max(0, ...shelf.map(({ id }) => id)) + 1;
+const nextId = (items: { id: number }[]) => Math.max(0, ...items.map(({ id }) => id)) + 1;
 export const newPiece = (id: number, clay: Clay): Piece => ({
   id,
   clay,
+  mouldParts: 0,
   stage: 'raw',
   moisture: 1,
   drying: 'shelf',
@@ -190,6 +218,8 @@ export const useGameStore = create<GameState>()((set, get) => {
     refusal: null,
     glaze: 'celadon',
     glazing: 'dip',
+    moulds: [],
+    mouldId: null,
     firings: [],
     news: null,
     setTool: (tool) => set({ tool }),
@@ -346,12 +376,44 @@ export const useGameStore = create<GameState>()((set, get) => {
       change(id, ({ dips }) => (dips.length < MAX_DIPS ? { dips: [...dips, dip], isFootWiped: false } : {})),
     wipeFoot: (id) => change(id, () => ({ isFootWiped: true })),
     washOff: (id) => change(id, () => ({ dips: [], strokes: [], isFootWiped: false })),
+    makeMould: (id) => {
+      const piece = find(id);
+      if (!piece || !canMakeMould(get(), piece)) return false;
+      const parts = partsFor(piece.clay);
+      const mould: Mould = { id: nextId(get().moulds), clay: piece.clay, parts, left: MOULD_LIFE, soaked: 0 };
+      set(({ money, moulds }) => ({ money: money - PLASTER[parts], moulds: [...moulds, mould], mouldId: mould.id, view: 'casting', selectedPiece: null }));
+      return true;
+    },
+    openCasting: () =>
+      set(({ moulds, mouldId }) => {
+        const usable = moulds.filter(({ left }) => left > 0);
+        return { view: 'casting', selectedPiece: null, moulds: usable, mouldId: (usable.find(({ id }) => id === mouldId) ?? usable[0])?.id ?? null };
+      }),
+    chooseMould: (mouldId) => set(({ moulds }) => ({ mouldId, moulds: moulds.filter(({ left }) => left > 0) })),
+    discardMould: (id) =>
+      set(({ moulds }) => {
+        const left = moulds.filter((mould) => mould.id !== id);
+        return { moulds: left, mouldId: left[0]?.id ?? null };
+      }),
+    openMould: (thickness) => {
+      const { moulds, mouldId, shelf } = get();
+      const mould = moulds.find(({ id }) => id === mouldId);
+      if (!mould || castRefusal(get()) !== null) return false;
+      set({ moulds: moulds.map((other) => (other === mould ? { ...mould, left: mould.left - 1, soaked: mould.soaked + 1 } : other)) });
+      // The clay of a torn casting can be used again.
+      if (judgeWall(thickness) === 'tears') return false;
+      const clay = castOf(mould, thickness);
+      const piece: Piece = { ...newPiece(nextId(shelf), clay), mouldParts: mould.parts, moisture: CAST_MOISTURE };
+      set(({ clayStock }) => ({ shelf: [...shelf, piece], clayStock: clayStock - volumeOf(clay) }));
+      return true;
+    },
     sellPiece: (id) => {
       const piece = find(id);
       if (!piece || !canSell(piece)) return 0;
       const { total } = priceOf(piece, get());
       const own = priceOf(piece);
-      const fame = fameOf(own.total / own.lines[0]!.amount);
+      const quality = fameOf(own.total / own.lines[0]!.amount);
+      const fame = piece.mouldParts > 0 ? Math.min(quality, COPY_FAME) : quality;
       set(({ shelf, money, reputation }) => ({
         money: money + total,
         reputation: Math.max(0, reputation + fame),
@@ -383,7 +445,7 @@ export const useGameStore = create<GameState>()((set, get) => {
       return true;
     },
     endDay: (random = Math.random) => {
-      const { shelf, day, claySize, kilns, demand, owned, venue, reputation } = get();
+      const { shelf, day, claySize, kilns, demand, owned, venue, reputation, moulds } = get();
       const night = passNight(shelf, kilns, random);
       const left = spendable(get());
       const tomorrow = day + 1;
@@ -398,6 +460,7 @@ export const useGameStore = create<GameState>()((set, get) => {
         demand: hasNewDemand ? nextDemand(demand, tomorrow, glazesOf(owned), random) : demand,
         money: left,
         shelf: night.shelf,
+        moulds: moulds.map((mould) => ({ ...mould, soaked: 0 })),
         firings: night.firings,
         news:
           cracked.length > 0 || dried.length > 0 || hasNothing || hasNewDemand || hasNewVenue

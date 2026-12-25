@@ -8,7 +8,7 @@ import { downloadBackup, readBackup } from '../state/backup';
 import { canBuy, spendable, useGameStore } from '../state/gameStore';
 import { applySave, type SaveState } from '../state/persistence';
 import { ITEMS, type ItemId } from '../types';
-import { BrushIcon, KilnIcon, ShelfIcon } from './icons';
+import { BrushIcon, KilnIcon, MouldIcon, ShelfIcon } from './icons';
 import { Panel } from './Panel';
 
 function ItemIcon({ item }: { item: ItemId }) {
@@ -16,6 +16,7 @@ function ItemIcon({ item }: { item: ItemId }) {
     return <span className="size-7 rounded-full border border-stone-400" style={{ background: CATALOG[item].fired }} />;
   }
   if (item === 'brush') return <BrushIcon />;
+  if (item === 'casting') return <MouldIcon />;
   return item === 'shelf' || item === 'bigShelf' ? <ShelfIcon /> : <KilnIcon />;
 }
 

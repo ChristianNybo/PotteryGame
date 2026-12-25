@@ -1,3 +1,4 @@
+import { CASTS_A_DAY, MOST_MOULDS, MOULD_LIFE } from '../clay/casting';
 import { innerRadius, LUMPS, RINGS } from '../clay/clay';
 import { CELLS } from '../clay/sides';
 import { FIRST_DEMAND, VENUES, type Demand, type Sale } from '../economy/market';
@@ -6,7 +7,7 @@ import { shelfSpace } from '../economy/shop';
 import { MAX_DIPS } from '../glaze/layers';
 import { MOST_NUMBERS, numbersIn } from '../glaze/strokes';
 import { fitPosts, findPlace, KILNS, programFor, SHORTEST_POSTS, sizeOf, slideTo, spareHeight, type Loaded } from '../kiln/loading';
-import { CLAY_SIZES, DRYING_METHODS, GLAZES, ITEMS, KILN_IDS, TECHNIQUES, type Clay, type ClaySize, type Damage, type Dip, type ItemId, type Kiln, type KilnId, type Piece, type Place, type Scorch, type ShapeName, type Sides, type Stroke, type Technique } from '../types';
+import { CLAY_SIZES, DRYING_METHODS, GLAZES, ITEMS, KILN_IDS, TECHNIQUES, type Clay, type ClaySize, type Damage, type Dip, type ItemId, type Kiln, type KilnId, type Mould, type Piece, type Place, type Scorch, type ShapeName, type Sides, type Stroke, type Technique } from '../types';
 import { canFire, emptyKiln, newLump, newPiece, useGameStore } from './gameStore';
 
 export const SAVE_KEY = 'pottery-game:save';
@@ -27,6 +28,7 @@ export interface SaveState {
   claySize: ClaySize;
   technique: Technique;
   shelf: Piece[];
+  moulds: Mould[];
   kilns: Kiln[];
   kilnId: KilnId;
   owned: ItemId[];
@@ -158,6 +160,7 @@ function parsePiece(value: unknown, id: number): Piece | null {
   const stage = (['raw', 'bisque', 'finished'] as const).find((known) => known === value.stage) ?? fresh.stage;
   return {
     ...fresh,
+    mouldParts: value.mouldParts === 1 || value.mouldParts === 2 ? value.mouldParts : 0,
     stage,
     moisture: stage !== 'raw' ? 0 : isWithin(value.moisture, 0, 1) ? value.moisture : fresh.moisture,
     drying: DRYING_METHODS.find((method) => method === value.drying) ?? fresh.drying,
@@ -168,6 +171,17 @@ function parsePiece(value: unknown, id: number): Piece | null {
     scorch: parseScorch(value.scorch),
     damage: parseDamage(value.damage),
   };
+}
+
+function parseMoulds(value: unknown): Mould[] {
+  if (!Array.isArray(value)) return [];
+  const moulds = value.flatMap((item): Omit<Mould, 'id'>[] => {
+    if (!isRecord(item) || !isCount(item.left, 1) || item.left > MOULD_LIFE) return [];
+    const clay = parseClay(item.clay);
+    const soaked = isCount(item.soaked, 0) ? Math.min(item.soaked, CASTS_A_DAY) : 0;
+    return clay ? [{ clay, parts: item.parts === 1 ? 1 : 2, left: item.left, soaked }] : [];
+  });
+  return moulds.slice(0, MOST_MOULDS).map((mould, i) => ({ id: i + 1, ...mould }));
 }
 
 /** Returns null if the text is not a save this version understands. Skips single damaged pots. */
@@ -209,6 +223,7 @@ export function parseSave(text: string): SaveState | null {
     hasLump: data.hasLump !== false,
     claySize,
     shelf,
+    moulds: parseMoulds(data.moulds),
     kilns,
     kilnId: kilns.find(({ id }) => id === data.kilnId)?.id ?? kilns[0]!.id,
     owned,
@@ -229,7 +244,7 @@ const compact = ({ radius, height, volume, floor, sides }: Clay): Clay => ({
 });
 
 export function serializeGame(): string {
-  const { day, money, clayStock, clay, claySize, technique, isShaped, collapse, shelf, kilns, kilnId, owned, reputation, venue, demand, sales } = useGameStore.getState();
+  const { day, money, clayStock, clay, claySize, technique, isShaped, collapse, shelf, moulds, kilns, kilnId, owned, reputation, venue, demand, sales } = useGameStore.getState();
   const save: SaveState = {
     schemaVersion: 4,
     day,
@@ -240,6 +255,8 @@ export function serializeGame(): string {
     claySize,
     technique,
     shelf: shelf.map((piece) => ({ ...piece, clay: compact(piece.clay) })),
+    // One that is worn out only stays on the table until the next one is chosen.
+    moulds: moulds.filter(({ left }) => left > 0).map((mould) => ({ ...mould, clay: compact(mould.clay) })),
     kilns,
     kilnId,
     owned,
@@ -263,6 +280,7 @@ export function applySave({ schemaVersion: _version, wheel, hasLump, ...game }: 
     view: 'wheel',
     selectedPiece: null,
     level: 0,
+    mouldId: null,
     firings: [],
     news: null,
   });
@@ -310,7 +328,7 @@ export function startPersistence() {
     timer = undefined;
     saveGame(storage);
   };
-  const saved = ['clay', 'claySize', 'technique', 'collapse', 'shelf', 'day', 'money', 'clayStock', 'kilns', 'owned', 'demand', 'venue'] as const;
+  const saved = ['clay', 'claySize', 'technique', 'collapse', 'shelf', 'moulds', 'day', 'money', 'clayStock', 'kilns', 'owned', 'demand', 'venue'] as const;
   useGameStore.subscribe((now, before) => {
     if (saved.every((key) => now[key] === before[key])) return;
     window.clearTimeout(timer);

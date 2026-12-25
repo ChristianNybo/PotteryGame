@@ -6,7 +6,7 @@ A cosy 3D pottery studio in the browser. Shape clay by hand, on the wheel or in 
 
 **Core loop:** shape → dry → bisque fire → glaze → glaze fire → sell → buy equipment.
 
-**Status:** [Milestones 1 to 3](#roadmap) are built. Hand building starts with pinching, and coils and slabs may follow. Slip casting is next.
+**Status:** [Milestones 1 to 3](#roadmap) are built. Hand building starts with pinching, and coils and slabs may follow. Of Milestone 4, slip casting is built, and customer orders are what is left.
 
 ## Getting Started
 
@@ -105,7 +105,9 @@ All three methods make the same kind of object, a `Piece`. Drying, firing, glazi
 - Pour liquid clay into a mould, wait, pour out the rest and open the mould. A longer wait gives a thicker wall. The wait is a short interaction, not a real timer.
 - **Moulds are made from the player's own pieces.** Throw a good pot, make a mould of it, and cast copies.
 - Walls are even, so castings dry safely. Copies sell for less than originals.
-- A mould wears out after a number of castings.
+- A pot that only gets wider upwards needs a mould in one piece. All other shapes need two halves, which cost more and leave a seam that lowers the price.
+- A mould lasts for 20 castings, and can be used three times a day before the plaster has to dry overnight.
+- The pot must be at least leather-hard, and its neck wide enough for the slip to run in and out. Copies cannot be copied again, and add little to the reputation.
 
 ## Drying
 

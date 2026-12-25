@@ -1,14 +1,15 @@
 import { useShallow } from 'zustand/react/shallow';
 import { useState } from 'react';
+import { isOriginal, MOST_MOULDS, mouldProblem, partsFor, PLASTER } from '../clay/casting';
 import { crackRisk, isSoft, nightsLeft } from '../clay/drying';
 import { measure, nameShape } from '../clay/measure';
 import { kilnCost, priceOf } from '../economy/prices';
-import { CoinIcon, KilnIcon } from './icons';
+import { CoinIcon, KilnIcon, MouldIcon } from './icons';
 import { ShopPanel } from './ShopPanel';
 import { inKiln } from '../kiln/loading';
 import { strings } from '../i18n/en';
 import { sfx } from '../services/sfx';
-import { canFire, canSell, isGlazed, kilnLoad, useGameStore } from '../state/gameStore';
+import { canFire, canMakeMould, canSell, isGlazed, kilnLoad, useGameStore } from '../state/gameStore';
 import { DRYING_METHODS, type Piece } from '../types';
 
 const RISK_COLORS = { safe: 'text-green-800', risky: 'text-amber-800', likely: 'text-red-800' };
@@ -66,6 +67,22 @@ function PriceTag({ piece }: { piece: Piece }) {
   );
 }
 
+/** Offers to copy the player's own pots, once there is a casting table. */
+function MouldChoice({ piece }: { piece: Piece }) {
+  const state = useGameStore();
+  if (!state.owned.includes('casting') || !isOriginal(piece)) return null;
+  const problem = mouldProblem(piece);
+  if (problem || state.moulds.length >= MOST_MOULDS) {
+    return <p className="text-sm text-stone-600">{problem ? strings.mouldProblems[problem] : strings.tooManyMoulds}</p>;
+  }
+  const parts = partsFor(piece.clay);
+  return (
+    <button type="button" disabled={!canMakeMould(state, piece)} onClick={() => state.makeMould(piece.id) && sfx.slap()} className="secondary !min-h-12 !flex-none">
+      {strings.makeMould(parts, PLASTER[parts])}
+    </button>
+  );
+}
+
 function PieceCard({ piece }: { piece: Piece }) {
   const { reshapePiece, discardPiece, startGlazing, sellPiece, openKiln } = useGameStore.getState();
   const market = useMarket();
@@ -110,6 +127,7 @@ function PieceCard({ piece }: { piece: Piece }) {
       {isDrying && <DryingChoice piece={piece} />}
       {isRaw && moisture > 0 && canFire(piece) && <p className="font-semibold text-red-800">{strings.dampWarning}</p>}
       {canSell(piece) && (stage === 'finished' || !hasGlaze) && <PriceTag piece={piece} />}
+      <MouldChoice piece={piece} />
       <div className="buttons flex gap-2">
         {!isInKiln && (
           <button type="button" onClick={() => setIsAsking(true)} className="secondary">
@@ -158,6 +176,8 @@ export function ShelfControls() {
     return programs.size === 1 ? [...programs][0]! : null;
   });
   const openKiln = useGameStore((state) => state.openKiln);
+  const openCasting = useGameStore((state) => state.openCasting);
+  const hasCasting = useGameStore((state) => state.owned.includes('casting'));
   const load = kilnLoad(shelf);
   return (
     <>
@@ -166,6 +186,12 @@ export function ShelfControls() {
           <button type="button" onClick={() => openKiln()} className="pill tabular-nums">
             <KilnIcon />
             {load > 0 ? strings.kilnTonight(program, load, kilnCost(shelf)) : strings.kilnEmpty}
+          </button>
+        )}
+        {!piece && hasCasting && (
+          <button type="button" onClick={openCasting} className="pill">
+            <MouldIcon />
+            {strings.moulds}
           </button>
         )}
         {!piece && (

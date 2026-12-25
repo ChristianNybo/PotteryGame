@@ -5,6 +5,7 @@ import { shelfSpace } from '../economy/shop';
 import { spendable, useGameStore } from '../state/gameStore';
 import { useViewStore } from '../state/viewStore';
 import type { View } from '../types';
+import { CastingControls } from './CastingControls';
 import { GlazeControls } from './GlazeControls';
 import { BackIcon, ClayIcon, MoonIcon, ShelfIcon } from './icons';
 import { KilnControls } from './KilnControls';
@@ -25,6 +26,7 @@ const CONTROLS: Record<View, () => React.ReactNode> = {
   glaze: GlazeControls,
   kiln: KilnControls,
   opening: OpeningControls,
+  casting: CastingControls,
 };
 
 export function Hud() {
@@ -92,7 +94,7 @@ export function Hud() {
             {strings.backTo[technique]}
           </button>
         )}
-        {view === 'kiln' && (
+        {(view === 'kiln' || view === 'casting') && (
           <button type="button" onClick={() => setView('shelf')} className="pill">
             <BackIcon />
             {strings.backToShelf}

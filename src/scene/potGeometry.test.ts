@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
-import { createClay, shape } from '../clay/clay';
+import { createClay, heightOf, shape } from '../clay/clay';
 import { createHandClay, push } from '../clay/sides';
 import { CAMERA_FOV, frame, START_TILT, tilted } from './framing';
+import { blockRadius, createMouldGeometry, PLASTER_BASE } from './mouldGeometry';
 import { createPotGeometry, createSectionGeometry, updatePotGeometry, updateSectionGeometry } from './potGeometry';
 
 const pot = createClay('medium');
@@ -34,6 +35,24 @@ test.each([
   }
   expect(checked).toBeGreaterThan(5000);
   if (isCutaway) for (let i = 0; i < position.count; i++) expect(position.getZ(i)).toBeLessThan(0.001);
+});
+
+test.each([0, 1, -1] as const)('a mould is closed, and shows its outside all around (half: %s)', (half) => {
+  const geometry = createMouldGeometry(built, half);
+  const position = geometry.getAttribute('position');
+  const index = geometry.getIndex()!;
+  // The volume that the faces enclose is only right if all of them point the right way. The bottom is left out, at y = -base.
+  let volume = 0;
+  const at = (i: number) => [position.getX(i), position.getY(i) + PLASTER_BASE, position.getZ(i)] as const;
+  for (let t = 0; t < index.count; t += 3) {
+    const [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] = [at(index.getX(t)), at(index.getX(t + 1)), at(index.getX(t + 2))];
+    volume += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
+  }
+  const block = Math.PI * blockRadius(built) ** 2 * (heightOf(built) + PLASTER_BASE);
+  const hollow = built.radius.reduce((total, radius, i) => total + Math.PI * radius ** 2 * built.height[i]!, 0);
+  const expected = (block - hollow) / (half === 0 ? 1 : 2);
+  expect(volume / expected).toBeGreaterThan(0.9);
+  expect(volume / expected).toBeLessThan(1.1);
 });
 
 test('the cut surface has only real numbers', () => {

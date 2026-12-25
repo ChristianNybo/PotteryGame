@@ -276,6 +276,7 @@ body {
   }
 
   .hud[data-view='glaze'] .hud-bottom,
+  .hud[data-view='casting'] .hud-bottom,
   .hud[data-view='kiln'] .hud-bottom {
     width: calc(17rem + env(safe-area-inset-right));
   }

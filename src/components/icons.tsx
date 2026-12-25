@@ -96,6 +96,13 @@ export const BrushIcon = () => (
   </svg>
 );
 
+/** A block of plaster in two halves, with a pot between them. */
+export const MouldIcon = () => (
+  <svg {...props}>
+    <path d="M10 4H3v16h7M14 4h7v16h-7M10 4c0 4-3 4-3 8s3 4 3 8M14 4c0 4 3 4 3 8s-3 4-3 8" />
+  </svg>
+);
+
 export const CoinIcon = () => (
   <svg {...props}>
     <circle cx="12" cy="12" r="8.500" />

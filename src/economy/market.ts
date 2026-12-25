@@ -67,4 +67,6 @@ export function nextDemand(before: Demand, day: number, glazes: readonly GlazeId
 
 /** What a sale does for the reputation. `quality` is the price compared to that of a plain piece of the same size. */
 export const fameOf = (quality: number) => (quality >= 1.3 ? 3 : quality >= 1 ? 2 : quality >= 0.7 ? 1 : quality >= 0.4 ? 0 : -2);
+/** Copies never make a potter famous. */
+export const COPY_FAME = 1;
 export const venueFor = (reputation: number) => VENUES.findLastIndex((venue) => reputation >= venue.reputation);

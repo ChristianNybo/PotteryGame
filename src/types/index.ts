@@ -95,6 +95,8 @@ export interface Scorch {
 export interface Piece {
   id: number;
   clay: Clay;
+  /** 0 for originals. Copies come from a mould in one piece or in two halves. */
+  mouldParts: 0 | 1 | 2;
   /** Unfired, fired once, or fired with glaze. */
   stage: 'raw' | 'bisque' | 'finished';
   /** 1 is freshly thrown and 0 is bone dry. */
@@ -112,13 +114,25 @@ export interface Piece {
   place: Place | null;
 }
 
+/** A plaster mould made from one of the player's own pots. */
+export interface Mould {
+  id: number;
+  /** The original. Only its outside matters. */
+  clay: Clay;
+  parts: 1 | 2;
+  /** Castings that are left before it is worn out. */
+  left: number;
+  /** Castings today. Plaster that has taken up too much water must dry overnight. */
+  soaked: number;
+}
+
 /** Things that are bought once and kept. */
-export const ITEMS = ['brush', 'turquoise', 'shelf', 'copper', 'smallKiln', 'bigShelf', 'largeKiln'] as const;
+export const ITEMS = ['brush', 'turquoise', 'shelf', 'copper', 'casting', 'smallKiln', 'bigShelf', 'largeKiln'] as const;
 export type ItemId = (typeof ITEMS)[number];
 
 export type ShapeName = 'plate' | 'bowl' | 'cup' | 'pot' | 'vase' | 'bottle';
 /** The wheel uses the first two, and hand building all but the first. */
 export type Tool = 'shape' | 'smooth' | 'pinch' | 'out' | 'press';
-export type View = 'wheel' | 'shelf' | 'glaze' | 'kiln' | 'opening';
+export type View = 'wheel' | 'shelf' | 'glaze' | 'kiln' | 'opening' | 'casting';
 /** Why a pot is close to collapsing. */
 export type Weakness = 'thin' | 'lean';

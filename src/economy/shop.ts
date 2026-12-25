@@ -12,6 +12,7 @@ export const SHOP: Record<ItemId, Item> = {
   turquoise: { price: 45 },
   shelf: { price: 80 },
   copper: { price: 90 },
+  casting: { price: 150 },
   smallKiln: { price: 220 },
   bigShelf: { price: 260, after: 'shelf' },
   largeKiln: { price: 600 },

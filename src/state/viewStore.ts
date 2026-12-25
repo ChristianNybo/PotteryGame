@@ -17,11 +17,20 @@ export interface Dipping {
   coat: Coat;
 }
 
+/** What is going on at the casting table. */
+export interface Casting {
+  phase: 'empty' | 'setting' | 'draining' | 'drained' | 'opened' | 'torn';
+  /** Of the wall, in centimetres. */
+  thickness: number;
+}
+
 interface ViewState extends Insets {
   dipping: Dipping | null;
+  casting: Casting;
   brush: BrushSize;
   /** The banding wheel turns by itself. */
   isSpinning: boolean;
+  setCasting: (casting: Casting) => void;
   setDipping: (dipping: Dipping | null) => void;
   setInsets: (insets: Insets) => void;
 }
@@ -32,8 +41,13 @@ export const useViewStore = create<ViewState>()((set, get) => ({
   left: 0,
   right: 0,
   dipping: null,
+  casting: { phase: 'empty', thickness: 0 },
   brush: 'broad',
   isSpinning: false,
+  setCasting: (casting) => {
+    const now = get().casting;
+    if (now.phase !== casting.phase || now.thickness !== casting.thickness) set({ casting });
+  },
   setDipping: (dipping) => {
     const now = get().dipping;
     if (now?.covered !== dipping?.covered || now?.coat !== dipping?.coat) set({ dipping });

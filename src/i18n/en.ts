@@ -1,9 +1,10 @@
+import type { CastWall, MouldProblem } from '../clay/casting';
 import type { Risk } from '../clay/drying';
 import type { Evenness } from '../clay/measure';
 import type { PriceReason } from '../economy/prices';
 import type { Coat, Outlook } from '../glaze/layers';
 import type { KilnWarning, Mood } from '../kiln/heat';
-import type { Refusal } from '../state/gameStore';
+import type { CastRefusal, Refusal } from '../state/gameStore';
 import type { VenueId } from '../economy/market';
 import type { ClaySize, DryingMethod, GlazeId, ItemId, KilnId, Program, ShapeName, Technique, Tool, Weakness } from '../types';
 
@@ -72,6 +73,8 @@ const reasons: Record<PriceReason, string> = {
   unglazed: 'No glaze',
   even: 'Even walls',
   uneven: 'Uneven walls',
+  copy: 'A copy',
+  seam: 'Seam from the mould',
   handbuilt: 'Built by hand',
   light: 'Light',
   heavy: 'Heavy',
@@ -117,6 +120,7 @@ const items: Record<ItemId, { name: string; about: string }> = {
   turquoise: { name: 'Turquoise glaze', about: 'A bright glaze that runs a little.' },
   shelf: { name: 'Longer shelf', about: 'Room for 16 pots.' },
   copper: { name: 'Copper red glaze', about: 'Deep red, and quick to run.' },
+  casting: { name: 'Casting table', about: 'Make plaster moulds of your own pots, and cast copies of them.' },
   smallKiln: { name: 'Small kiln', about: 'Your own, for 4 coins a night however full it is. Replaces the shared kiln.' },
   bigShelf: { name: 'Shelf along the wall', about: 'Room for 20 pots.' },
   largeKiln: { name: 'Large kiln', about: 'The most room, for 9 coins a night. With two kilns you can do both firings at once.' },
@@ -241,6 +245,36 @@ export const strings = {
   techniques,
   handHints,
   thickness: 'Thickness',
+  makeMould: (parts: 1 | 2, price: number) => `Make a ${parts === 1 ? 'mould' : 'two-part mould'} · ${coins(price)}`,
+  mouldProblems: {
+    soft: 'Too soft to make a mould of. Let it dry one night first.',
+    narrow: 'The neck is too narrow to pour slip through, so it cannot be cast.',
+  } satisfies Record<MouldProblem, string>,
+  tooManyMoulds: 'There is no room for more moulds.',
+  moulds: 'Cast copies',
+  mouldLeft: (left: number, soaked: number, most: number) => `${left} left · ${soaked}/${most} today`,
+  pourHint: 'Hold a finger on the screen to fill the mould with slip.',
+  castWalls: {
+    tears: 'too thin, it would tear',
+    thin: 'thin',
+    good: 'good',
+    thick: 'thick and heavy',
+  } satisfies Record<CastWall, string>,
+  castWall: (thickness: number, verdict: string) => `Wall ${mm(thickness)}: ${verdict}`,
+  pourOut: 'Pour out the rest',
+  openMould: 'Open the mould',
+  castDone: (weight: number) => `A new copy is on the shelf. It took ${kilos(weight)} of clay.`,
+  castTorn: 'It tore, because the wall was too thin. Leave the slip in longer. The clay can be used again.',
+  castAgain: 'Cast another',
+  mouldWorn: 'This mould is worn out.',
+  castRefusals: {
+    mould: 'Choose a pot on the shelf and make a mould of it.',
+    shelf: 'The shelf is full.',
+    soaked: 'The plaster is soaked. It will be dry tomorrow.',
+    clay: 'Not enough clay in the bag to fill this mould.',
+  } satisfies Record<CastRefusal, string>,
+  discardMould: 'Throw mould away',
+  discardMouldQuestion: 'Throw this mould away? The pot it was made from is not affected.',
   sell: (price: number) => `Sell for ${coins(price)}`,
   reshape: 'Reshape',
   recycle: 'Recycle',
