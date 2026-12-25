@@ -11,15 +11,18 @@ import { live } from './live';
 /** Room for the smallest pots to grow without the camera moving much. */
 const LEAST_HEIGHT = 12;
 
-function subjectOf(view: View, width: number, height: number): Subject {
+function subjectOf(view: View, screenWidth: number, screenHeight: number): Subject {
   if (view === 'shelf') {
-    const layout = shelfLayout(width, height, SHELF_SPACE);
+    const layout = shelfLayout(screenWidth, screenHeight, SHELF_SPACE);
     return { x: SHELF_X, y: layout.height / 2, z: -12, width: layout.width + 12, height: layout.height + 10, tilt: 0.16 };
   }
   const pot = live.clay;
   const tall = Math.max(pot ? heightOf(pot) : 0, LEAST_HEIGHT);
   const wide = Math.max(pot ? Math.max(...pot.radius) : 0, 7);
-  return { x: 0, y: tall * 0.5 - 0.5, z: 0, width: wide * 2 + 9, height: tall * 1.15 + 11, tilt: 0.42 };
+  const { tilt } = live;
+  // From above, the depth of the pot takes up room instead of its height.
+  const height = tall * 1.15 * Math.cos(tilt) + wide * 2 * Math.sin(tilt) + 6;
+  return { x: 0, y: tall * 0.5 - 0.5, z: 0, width: wide * 2 + 9, height, tilt };
 }
 
 /** Frames the pot or the shelf, and glides between them. Stays still while the clay is touched. */
@@ -34,9 +37,12 @@ export function CameraRig() {
     const insets = useViewStore.getState();
     const subject = subjectOf(view, width, height);
     const goal = { ...subject, ...frame(subject, width, height, insets) };
-    const share = now.current ? 1 - Math.exp(-Math.min(seconds, 0.1) * 5) : 1;
+    const share = (rate: number) => 1 - Math.exp(-Math.min(seconds, 0.1) * rate);
     const at = (now.current ??= goal);
-    for (const key of Object.keys(goal) as (keyof typeof goal)[]) at[key] += (goal[key] - at[key]) * share;
+    for (const key of Object.keys(goal) as (keyof typeof goal)[]) {
+      // The tilt follows the finger closely, and everything else glides.
+      at[key] += (goal[key] - at[key]) * share(key === 'tilt' && view === 'wheel' ? 14 : 5);
+    }
 
     camera.position.set(at.x, at.y + Math.sin(at.tilt) * at.distance, at.z + Math.cos(at.tilt) * at.distance);
     camera.lookAt(at.x, at.y, at.z);

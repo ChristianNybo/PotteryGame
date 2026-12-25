@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createClay, shape } from '../clay/clay';
-import { CAMERA_FOV, frame } from './framing';
+import { CAMERA_FOV, frame, START_TILT, tilted } from './framing';
 import { createPotGeometry, createSectionGeometry, updatePotGeometry, updateSectionGeometry } from './potGeometry';
 
 const pot = createClay('medium');
@@ -44,4 +44,11 @@ test('the camera fits the subject between the buttons', () => {
     expect(subject.width * pixels).toBeLessThanOrEqual(width - insets.left - insets.right + 0.01);
     expect(subject.height * pixels).toBeLessThanOrEqual(height - insets.top - insets.bottom + 0.01);
   }
+});
+
+test('the view tilts with the finger, but never below the wheel or straight down', () => {
+  expect(tilted(START_TILT, 40)).toBeGreaterThan(START_TILT);
+  expect(tilted(START_TILT, -40)).toBeLessThan(START_TILT);
+  expect(tilted(START_TILT, -9999)).toBeGreaterThan(0);
+  expect(tilted(START_TILT, 9999)).toBeLessThan(Math.PI / 2);
 });

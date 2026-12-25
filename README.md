@@ -26,7 +26,8 @@ Every push to `main` is tested and deployed to GitHub Pages. This needs *Setting
 ### Manual test checklist
 
 **Wheel (phone upright, then sideways)**
-- [ ] Dragging up pulls the wall higher, and dragging sideways widens or narrows it. Both work beside the pot too, so the finger does not hide the clay.
+- [ ] Dragging up pulls the wall higher, and dragging sideways widens or narrows it. Both also work a finger's width beside the pot, so the finger does not hide the clay.
+- [ ] Dragging up and down away from the clay tilts the view, from level with the wheel to well above the rim. It never changes the pot.
 - [ ] Shaping feels smooth, and the camera stands still while the clay is touched.
 - [ ] Dragging down makes the wall lower and thicker, which rescues a pot that has started to wobble.
 - [ ] *Smooth* evens out bumps and thickness.
@@ -215,7 +216,7 @@ export interface SaveState {
 
 ### Phone requirements
 - Designed for a width of 360–390 px first. Buttons are at least 44 px and within reach of the thumb.
-- Shaping works with one finger. The finger must not hide what it shapes, so touching beside the pot works as well.
+- Shaping works with one finger. The finger must not hide what it shapes, so touching just beside the pot works as well. A drag that starts farther away tilts the view.
 - Full screen height with `100dvh`, safe areas for notches, and no accidental scrolling, zooming or text selection.
 - The pot mesh must update smoothly while shaping on a mid-range phone. Pixel density is capped, and heavy shadows are avoided.
 

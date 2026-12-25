@@ -38,7 +38,7 @@ export const strings = {
   newClay: 'New clay',
   newClayNote: 'This replaces the pot on the wheel. Its clay is recycled.',
   sizes,
-  hint: 'Drag up to pull the wall higher. Drag sideways to widen or narrow it.',
+  hint: 'Drag the clay up to pull it higher, or sideways to widen or narrow it. Drag beside it to tilt the view.',
   smoothHint: 'Hold and move slowly along the wall to even it out.',
   size: (height: number, width: number) => `${cm(height)} tall · ${cm(width)} wide`,
   wall: (thinnest: number) => `Thinnest wall ${mm(thinnest)}`,

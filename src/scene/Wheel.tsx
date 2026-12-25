@@ -21,7 +21,8 @@ export function Wheel() {
   const clay = useGameStore((state) => state.clay);
   const isActive = useGameStore((state) => state.view === 'wheel');
   const isCutaway = useGameStore((state) => state.isCutaway && !state.collapse);
-  const finger = useFinger(isActive);
+  const potMesh = useRef<Mesh>(null);
+  const finger = useFinger(isActive, potMesh);
 
   /** Set to the shape that this component saved itself, which must not restart the pot. */
   const saved = useRef(clay);
@@ -95,7 +96,7 @@ export function Wheel() {
   return (
     <group>
       <group ref={holder}>
-        <mesh geometry={pot} castShadow receiveShadow frustumCulled={false}>
+        <mesh ref={potMesh} geometry={pot} castShadow receiveShadow frustumCulled={false}>
           <meshPhysicalMaterial
             vertexColors
             color="#a87a60"
